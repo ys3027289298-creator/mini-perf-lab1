@@ -1,0 +1,1940 @@
+mkdir -p build/plain
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Iinclude -g -O2 -MMD -fPIC  -c src/perf1.c -o build/plain/perf1.o
+cc -shared build/plain/perf1.o  -o build/plain/libperf1.so
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Iinclude -g -O2 -MMD -fPIC  tests/test_perf1.c build/plain/perf1.o  -o build/plain/test_perf1
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -O3 -march=native -Iinclude -fPIC  -c src/lb_fast.c -o build/plain/lb_fast.o
+cc -shared build/plain/lb_fast.o  -o build/plain/liblb.so
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -O3 -march=native -Iinclude -fPIC  tests/test_lb.c build/plain/lb_fast.o  -o build/plain/test_lb
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -O3 -march=native -Iinclude -fPIC  bench/lb_kernel_bench.c build/plain/lb_fast.o  -o build/plain/lb_kernel_bench
+cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -O3 -march=native -Iinclude -fPIC  tests/heap_check_lb.c build/plain/lb_fast.o -ldl  -o build/plain/heap_check_lb
+./build/plain/test_perf1
+binary_search 37 -> 10
+lower_bound 0 -> 32
+upper_bound 0 -> 33
+kth 10 -> -33
+top3 49 48 46
+dedup_sorted -> 64
+dedup_hash -> 64
+inversions -> 969
+range_sum 0..32 -> -810
+after rotate sorted=0
+after shuffle sorted=0
+sample_k -> 5
+partition nless=32
+union 6 (0)
+intersect 2 (expect 2)
+diff 2 (expect 2)
+symdiff 4 (expect 4)
+subset 1 (expect 1)
+interp 9 -> 4
+expo 13 -> 6
+ternary 9 -> 4
+first_ge 8 -> 4
+last_le 8 -> 3
+count_range 5..11 -> 4
+peak 2
+rotation 2 (expect 2)
+missing 3 (expect 3)
+quickselect k2 5
+medofmed 9
+nth_element 3
+dutch first=1 last=3
+three_way less=3 equal=2
+argmin 0 argmax 7
+longest_run 3 value=0
+lis 3
+equal_run 3
+next_perm 1 first=1
+prev_perm 1
+is_sorted 1
+stable_dedup 4
+move_zeroes 3 first=0
+parity split 3
+merge_inplace 6
+merge_k 8
+sort_by_key 1 2 3 4
+left_rotate 2 first=1
+right_rotate 2 first=1
+fails=0
+./build/plain/test_lb
+n=      0  7 种分布全套对拍通过
+n=      1  7 种分布全套对拍通过
+n=      2  7 种分布全套对拍通过
+n=      3  7 种分布全套对拍通过
+n=     31  7 种分布全套对拍通过
+n=     32  7 种分布全套对拍通过
+n=     33  7 种分布全套对拍通过
+n=     63  7 种分布全套对拍通过
+n=     64  7 种分布全套对拍通过
+n=     65  7 种分布全套对拍通过
+n=    127  7 种分布全套对拍通过
+n=    128  7 种分布全套对拍通过
+n=    129  7 种分布全套对拍通过
+n=    255  7 种分布全套对拍通过
+n=    256  7 种分布全套对拍通过
+n=    257  7 种分布全套对拍通过
+n=   1000  7 种分布全套对拍通过
+n=   2000  7 种分布全套对拍通过
+n=   2047  7 种分布全套对拍通过
+n=   2048  7 种分布全套对拍通过
+n=   2049  7 种分布全套对拍通过
+n=   4096  7 种分布全套对拍通过
+n=  10000  7 种分布全套对拍通过
+n=  50000  7 种分布全套对拍通过
+n= 200000  7 种分布全套对拍通过
+key 大于所有元素 -> 返回末尾 n=5 ✓
+空表 -> 0 ✓
+test_lb: fails=0
+# malloc 插桩与 ASan 分配器冲突；Python 经 ctypes 加载，ASan 运行时无法注入未插桩 python
+./build/plain/heap_check_lb
+heap_check_lb 启动 n=1000000
+索引构建：分配次数=4，新增存活=4063040 字节（表副本 4000000 + 目录 62992）
+稳态 200 批×10000 键 + 10 万单查 + 50 批直接二分：
+  新增分配次数=0（期望 0），存活字节变化=0（期望 0），sink=86064077620
+峰值存活=8183040 字节；输入表=4000000 字节；索引总占用/输入=1.016x（表副本 1.000 + 目录 0.0157）
+全部释放后 tracked live=0（期望 0，无泄漏）
+heap_check_lb: PASS
+python3 -I tests/test_lb_py.py
+[1] 批量接口与 bisect / 逐个比较完全一致（8 分布 × 多规模）
+  ok: strict n=0 batch == bisect_left（54 key）
+  ok: strict n=0 query(-2147483648) == 线性扫描
+  ok: strict n=0 query(2147483647) == 线性扫描
+  ok: strict n=0 query(-1000000000) == 线性扫描
+  ok: strict n=0 query(1000000000) == 线性扫描
+  ok: strict n=0 query(-71143083) == 线性扫描
+  ok: strict n=0 query(-1702404987) == 线性扫描
+  ok: strict n=0 query(-381410924) == 线性扫描
+  ok: strict n=0 query(-1235361933) == 线性扫描
+  ok: strict n=0 query(-1262829320) == 线性扫描
+  ok: strict n=0 query(1889767962) == 线性扫描
+  ok: strict n=0 query(-23450587) == 线性扫描
+  ok: strict n=0 query(-1824495864) == 线性扫描
+  ok: strict n=0 空表 -> 0
+  ok: strict n=1 batch == bisect_left（59 key）
+  ok: strict n=1 query(-2147483648) == 线性扫描
+  ok: strict n=1 query(2147483647) == 线性扫描
+  ok: strict n=1 query(-1000000000) == 线性扫描
+  ok: strict n=1 query(1000000000) == 线性扫描
+  ok: strict n=1 query(0) == 线性扫描
+  ok: strict n=1 query(0) == 线性扫描
+  ok: strict n=1 query(0) == 线性扫描
+  ok: strict n=1 query(0) == 线性扫描
+  ok: strict n=1 query(0) == 线性扫描
+  ok: strict n=1 query(1479789494) == 线性扫描
+  ok: strict n=1 query(-1566412435) == 线性扫描
+  ok: strict n=1 query(196474839) == 线性扫描
+  ok: strict n=2 batch == bisect_left（59 key）
+  ok: strict n=2 query(-2147483648) == 线性扫描
+  ok: strict n=2 query(2147483647) == 线性扫描
+  ok: strict n=2 query(-1000000000) == 线性扫描
+  ok: strict n=2 query(1000000000) == 线性扫描
+  ok: strict n=2 query(0) == 线性扫描
+  ok: strict n=2 query(1) == 线性扫描
+  ok: strict n=2 query(1) == 线性扫描
+  ok: strict n=2 query(0) == 线性扫描
+  ok: strict n=2 query(1) == 线性扫描
+  ok: strict n=2 query(1937185942) == 线性扫描
+  ok: strict n=2 query(308611993) == 线性扫描
+  ok: strict n=2 query(-1882267528) == 线性扫描
+  ok: strict n=3 batch == bisect_left（59 key）
+  ok: strict n=3 query(-2147483648) == 线性扫描
+  ok: strict n=3 query(2147483647) == 线性扫描
+  ok: strict n=3 query(-1000000000) == 线性扫描
+  ok: strict n=3 query(1000000000) == 线性扫描
+  ok: strict n=3 query(0) == 线性扫描
+  ok: strict n=3 query(2) == 线性扫描
+  ok: strict n=3 query(1) == 线性扫描
+  ok: strict n=3 query(0) == 线性扫描
+  ok: strict n=3 query(2) == 线性扫描
+  ok: strict n=3 query(-1181420710) == 线性扫描
+  ok: strict n=3 query(1245594689) == 线性扫描
+  ok: strict n=3 query(1148723288) == 线性扫描
+  ok: strict n=31 batch == bisect_left（59 key）
+  ok: strict n=31 query(-2147483648) == 线性扫描
+  ok: strict n=31 query(2147483647) == 线性扫描
+  ok: strict n=31 query(-1000000000) == 线性扫描
+  ok: strict n=31 query(1000000000) == 线性扫描
+  ok: strict n=31 query(0) == 线性扫描
+  ok: strict n=31 query(30) == 线性扫描
+  ok: strict n=31 query(15) == 线性扫描
+  ok: strict n=31 query(7) == 线性扫描
+  ok: strict n=31 query(23) == 线性扫描
+  ok: strict n=31 query(-1446566197) == 线性扫描
+  ok: strict n=31 query(-1170205646) == 线性扫描
+  ok: strict n=31 query(812038034) == 线性扫描
+  ok: strict n=32 batch == bisect_left（59 key）
+  ok: strict n=32 query(-2147483648) == 线性扫描
+  ok: strict n=32 query(2147483647) == 线性扫描
+  ok: strict n=32 query(-1000000000) == 线性扫描
+  ok: strict n=32 query(1000000000) == 线性扫描
+  ok: strict n=32 query(0) == 线性扫描
+  ok: strict n=32 query(31) == 线性扫描
+  ok: strict n=32 query(16) == 线性扫描
+  ok: strict n=32 query(8) == 线性扫描
+  ok: strict n=32 query(24) == 线性扫描
+  ok: strict n=32 query(-1510707770) == 线性扫描
+  ok: strict n=32 query(-537943318) == 线性扫描
+  ok: strict n=32 query(-1129482958) == 线性扫描
+  ok: strict n=33 batch == bisect_left（59 key）
+  ok: strict n=33 query(-2147483648) == 线性扫描
+  ok: strict n=33 query(2147483647) == 线性扫描
+  ok: strict n=33 query(-1000000000) == 线性扫描
+  ok: strict n=33 query(1000000000) == 线性扫描
+  ok: strict n=33 query(0) == 线性扫描
+  ok: strict n=33 query(32) == 线性扫描
+  ok: strict n=33 query(16) == 线性扫描
+  ok: strict n=33 query(8) == 线性扫描
+  ok: strict n=33 query(24) == 线性扫描
+  ok: strict n=33 query(872512594) == 线性扫描
+  ok: strict n=33 query(-107426986) == 线性扫描
+  ok: strict n=33 query(-834650668) == 线性扫描
+  ok: strict n=63 batch == bisect_left（59 key）
+  ok: strict n=63 query(-2147483648) == 线性扫描
+  ok: strict n=63 query(2147483647) == 线性扫描
+  ok: strict n=63 query(-1000000000) == 线性扫描
+  ok: strict n=63 query(1000000000) == 线性扫描
+  ok: strict n=63 query(0) == 线性扫描
+  ok: strict n=63 query(62) == 线性扫描
+  ok: strict n=63 query(31) == 线性扫描
+  ok: strict n=63 query(15) == 线性扫描
+  ok: strict n=63 query(47) == 线性扫描
+  ok: strict n=63 query(443983236) == 线性扫描
+  ok: strict n=63 query(308142164) == 线性扫描
+  ok: strict n=63 query(1799872910) == 线性扫描
+  ok: strict n=64 batch == bisect_left（59 key）
+  ok: strict n=64 query(-2147483648) == 线性扫描
+  ok: strict n=64 query(2147483647) == 线性扫描
+  ok: strict n=64 query(-1000000000) == 线性扫描
+  ok: strict n=64 query(1000000000) == 线性扫描
+  ok: strict n=64 query(0) == 线性扫描
+  ok: strict n=64 query(63) == 线性扫描
+  ok: strict n=64 query(32) == 线性扫描
+  ok: strict n=64 query(16) == 线性扫描
+  ok: strict n=64 query(48) == 线性扫描
+  ok: strict n=64 query(1031086689) == 线性扫描
+  ok: strict n=64 query(-993621706) == 线性扫描
+  ok: strict n=64 query(-2104602596) == 线性扫描
+  ok: strict n=65 batch == bisect_left（59 key）
+  ok: strict n=65 query(-2147483648) == 线性扫描
+  ok: strict n=65 query(2147483647) == 线性扫描
+  ok: strict n=65 query(-1000000000) == 线性扫描
+  ok: strict n=65 query(1000000000) == 线性扫描
+  ok: strict n=65 query(0) == 线性扫描
+  ok: strict n=65 query(64) == 线性扫描
+  ok: strict n=65 query(32) == 线性扫描
+  ok: strict n=65 query(16) == 线性扫描
+  ok: strict n=65 query(48) == 线性扫描
+  ok: strict n=65 query(342126500) == 线性扫描
+  ok: strict n=65 query(1384635937) == 线性扫描
+  ok: strict n=65 query(18189844) == 线性扫描
+  ok: strict n=127 batch == bisect_left（59 key）
+  ok: strict n=127 query(-2147483648) == 线性扫描
+  ok: strict n=127 query(2147483647) == 线性扫描
+  ok: strict n=127 query(-1000000000) == 线性扫描
+  ok: strict n=127 query(1000000000) == 线性扫描
+  ok: strict n=127 query(0) == 线性扫描
+  ok: strict n=127 query(126) == 线性扫描
+  ok: strict n=127 query(63) == 线性扫描
+  ok: strict n=127 query(31) == 线性扫描
+  ok: strict n=127 query(95) == 线性扫描
+  ok: strict n=127 query(886403390) == 线性扫描
+  ok: strict n=127 query(1109942909) == 线性扫描
+  ok: strict n=127 query(-164223703) == 线性扫描
+  ok: strict n=128 batch == bisect_left（59 key）
+  ok: strict n=128 query(-2147483648) == 线性扫描
+  ok: strict n=128 query(2147483647) == 线性扫描
+  ok: strict n=128 query(-1000000000) == 线性扫描
+  ok: strict n=128 query(1000000000) == 线性扫描
+  ok: strict n=128 query(0) == 线性扫描
+  ok: strict n=128 query(127) == 线性扫描
+  ok: strict n=128 query(64) == 线性扫描
+  ok: strict n=128 query(32) == 线性扫描
+  ok: strict n=128 query(96) == 线性扫描
+  ok: strict n=128 query(79602202) == 线性扫描
+  ok: strict n=128 query(-1082938770) == 线性扫描
+  ok: strict n=128 query(-611748964) == 线性扫描
+  ok: strict n=129 batch == bisect_left（59 key）
+  ok: strict n=129 query(-2147483648) == 线性扫描
+  ok: strict n=129 query(2147483647) == 线性扫描
+  ok: strict n=129 query(-1000000000) == 线性扫描
+  ok: strict n=129 query(1000000000) == 线性扫描
+  ok: strict n=129 query(0) == 线性扫描
+  ok: strict n=129 query(128) == 线性扫描
+  ok: strict n=129 query(64) == 线性扫描
+  ok: strict n=129 query(32) == 线性扫描
+  ok: strict n=129 query(96) == 线性扫描
+  ok: strict n=129 query(-1934518248) == 线性扫描
+  ok: strict n=129 query(-2089915856) == 线性扫描
+  ok: strict n=129 query(-714745218) == 线性扫描
+  ok: strict n=257 batch == bisect_left（59 key）
+  ok: strict n=257 query(-2147483648) == 线性扫描
+  ok: strict n=257 query(2147483647) == 线性扫描
+  ok: strict n=257 query(-1000000000) == 线性扫描
+  ok: strict n=257 query(1000000000) == 线性扫描
+  ok: strict n=257 query(0) == 线性扫描
+  ok: strict n=257 query(256) == 线性扫描
+  ok: strict n=257 query(128) == 线性扫描
+  ok: strict n=257 query(64) == 线性扫描
+  ok: strict n=257 query(192) == 线性扫描
+  ok: strict n=257 query(1409372584) == 线性扫描
+  ok: strict n=257 query(1636974574) == 线性扫描
+  ok: strict n=257 query(-1584952550) == 线性扫描
+  ok: strict n=1000 batch == bisect_left（59 key）
+  ok: strict n=1000 query(-2147483648) == 线性扫描
+  ok: strict n=1000 query(2147483647) == 线性扫描
+  ok: strict n=1000 query(-1000000000) == 线性扫描
+  ok: strict n=1000 query(1000000000) == 线性扫描
+  ok: strict n=1000 query(0) == 线性扫描
+  ok: strict n=1000 query(999) == 线性扫描
+  ok: strict n=1000 query(500) == 线性扫描
+  ok: strict n=1000 query(250) == 线性扫描
+  ok: strict n=1000 query(750) == 线性扫描
+  ok: strict n=1000 query(-307331894) == 线性扫描
+  ok: strict n=1000 query(-42418543) == 线性扫描
+  ok: strict n=1000 query(-1774275075) == 线性扫描
+  ok: strict n=2000 batch == bisect_left（59 key）
+  ok: strict n=2000 query(-2147483648) == 线性扫描
+  ok: strict n=2000 query(2147483647) == 线性扫描
+  ok: strict n=2000 query(-1000000000) == 线性扫描
+  ok: strict n=2000 query(1000000000) == 线性扫描
+  ok: strict n=2000 query(0) == 线性扫描
+  ok: strict n=2000 query(1999) == 线性扫描
+  ok: strict n=2000 query(1000) == 线性扫描
+  ok: strict n=2000 query(500) == 线性扫描
+  ok: strict n=2000 query(1500) == 线性扫描
+  ok: strict n=2000 query(406243521) == 线性扫描
+  ok: strict n=2000 query(-1450257073) == 线性扫描
+  ok: strict n=2000 query(869446812) == 线性扫描
+  ok: strict n=20000 batch == bisect_left（59 key）
+  ok: strict n=20000 query(-2147483648) == 线性扫描
+  ok: strict n=20000 query(2147483647) == 线性扫描
+  ok: strict n=20000 query(-1000000000) == 线性扫描
+  ok: strict n=20000 query(1000000000) == 线性扫描
+  ok: strict n=20000 query(0) == 线性扫描
+  ok: strict n=20000 query(19999) == 线性扫描
+  ok: strict n=20000 query(10000) == 线性扫描
+  ok: strict n=20000 query(5000) == 线性扫描
+  ok: strict n=20000 query(15000) == 线性扫描
+  ok: strict n=20000 query(-183875839) == 线性扫描
+  ok: strict n=20000 query(456251176) == 线性扫描
+  ok: strict n=20000 query(-2061282796) == 线性扫描
+  ok: strict-offset n=0 batch == bisect_left（54 key）
+  ok: strict-offset n=0 query(-2147483648) == 线性扫描
+  ok: strict-offset n=0 query(2147483647) == 线性扫描
+  ok: strict-offset n=0 query(-1000000000) == 线性扫描
+  ok: strict-offset n=0 query(1000000000) == 线性扫描
+  ok: strict-offset n=0 query(-808569592) == 线性扫描
+  ok: strict-offset n=0 query(1535167722) == 线性扫描
+  ok: strict-offset n=0 query(-795254764) == 线性扫描
+  ok: strict-offset n=0 query(1758263386) == 线性扫描
+  ok: strict-offset n=0 query(-780132733) == 线性扫描
+  ok: strict-offset n=0 query(1303721372) == 线性扫描
+  ok: strict-offset n=0 query(-1000476990) == 线性扫描
+  ok: strict-offset n=0 query(1714158095) == 线性扫描
+  ok: strict-offset n=0 空表 -> 0
+  ok: strict-offset n=1 batch == bisect_left（59 key）
+  ok: strict-offset n=1 query(-2147483648) == 线性扫描
+  ok: strict-offset n=1 query(2147483647) == 线性扫描
+  ok: strict-offset n=1 query(-1000000000) == 线性扫描
+  ok: strict-offset n=1 query(1000000000) == 线性扫描
+  ok: strict-offset n=1 query(0) == 线性扫描
+  ok: strict-offset n=1 query(0) == 线性扫描
+  ok: strict-offset n=1 query(0) == 线性扫描
+  ok: strict-offset n=1 query(0) == 线性扫描
+  ok: strict-offset n=1 query(0) == 线性扫描
+  ok: strict-offset n=1 query(-647756412) == 线性扫描
+  ok: strict-offset n=1 query(440081058) == 线性扫描
+  ok: strict-offset n=1 query(590103237) == 线性扫描
+  ok: strict-offset n=2 batch == bisect_left（59 key）
+  ok: strict-offset n=2 query(-2147483648) == 线性扫描
+  ok: strict-offset n=2 query(2147483647) == 线性扫描
+  ok: strict-offset n=2 query(-1000000000) == 线性扫描
+  ok: strict-offset n=2 query(1000000000) == 线性扫描
+  ok: strict-offset n=2 query(-1) == 线性扫描
+  ok: strict-offset n=2 query(0) == 线性扫描
+  ok: strict-offset n=2 query(0) == 线性扫描
+  ok: strict-offset n=2 query(-1) == 线性扫描
+  ok: strict-offset n=2 query(0) == 线性扫描
+  ok: strict-offset n=2 query(-1724973056) == 线性扫描
+  ok: strict-offset n=2 query(1415816529) == 线性扫描
+  ok: strict-offset n=2 query(937972662) == 线性扫描
+  ok: strict-offset n=3 batch == bisect_left（59 key）
+  ok: strict-offset n=3 query(-2147483648) == 线性扫描
+  ok: strict-offset n=3 query(2147483647) == 线性扫描
+  ok: strict-offset n=3 query(-1000000000) == 线性扫描
+  ok: strict-offset n=3 query(1000000000) == 线性扫描
+  ok: strict-offset n=3 query(-1) == 线性扫描
+  ok: strict-offset n=3 query(1) == 线性扫描
+  ok: strict-offset n=3 query(0) == 线性扫描
+  ok: strict-offset n=3 query(-1) == 线性扫描
+  ok: strict-offset n=3 query(1) == 线性扫描
+  ok: strict-offset n=3 query(1990524207) == 线性扫描
+  ok: strict-offset n=3 query(-942146097) == 线性扫描
+  ok: strict-offset n=3 query(1861319519) == 线性扫描
+  ok: strict-offset n=31 batch == bisect_left（59 key）
+  ok: strict-offset n=31 query(-2147483648) == 线性扫描
+  ok: strict-offset n=31 query(2147483647) == 线性扫描
+  ok: strict-offset n=31 query(-1000000000) == 线性扫描
+  ok: strict-offset n=31 query(1000000000) == 线性扫描
+  ok: strict-offset n=31 query(-15) == 线性扫描
+  ok: strict-offset n=31 query(15) == 线性扫描
+  ok: strict-offset n=31 query(0) == 线性扫描
+  ok: strict-offset n=31 query(-8) == 线性扫描
+  ok: strict-offset n=31 query(8) == 线性扫描
+  ok: strict-offset n=31 query(-1931868229) == 线性扫描
+  ok: strict-offset n=31 query(-1385333059) == 线性扫描
+  ok: strict-offset n=31 query(-548720747) == 线性扫描
+  ok: strict-offset n=32 batch == bisect_left（59 key）
+  ok: strict-offset n=32 query(-2147483648) == 线性扫描
+  ok: strict-offset n=32 query(2147483647) == 线性扫描
+  ok: strict-offset n=32 query(-1000000000) == 线性扫描
+  ok: strict-offset n=32 query(1000000000) == 线性扫描
+  ok: strict-offset n=32 query(-16) == 线性扫描
+  ok: strict-offset n=32 query(15) == 线性扫描
+  ok: strict-offset n=32 query(0) == 线性扫描
+  ok: strict-offset n=32 query(-8) == 线性扫描
+  ok: strict-offset n=32 query(8) == 线性扫描
+  ok: strict-offset n=32 query(386383874) == 线性扫描
+  ok: strict-offset n=32 query(1764435050) == 线性扫描
+  ok: strict-offset n=32 query(1670998865) == 线性扫描
+  ok: strict-offset n=33 batch == bisect_left（59 key）
+  ok: strict-offset n=33 query(-2147483648) == 线性扫描
+  ok: strict-offset n=33 query(2147483647) == 线性扫描
+  ok: strict-offset n=33 query(-1000000000) == 线性扫描
+  ok: strict-offset n=33 query(1000000000) == 线性扫描
+  ok: strict-offset n=33 query(-16) == 线性扫描
+  ok: strict-offset n=33 query(16) == 线性扫描
+  ok: strict-offset n=33 query(0) == 线性扫描
+  ok: strict-offset n=33 query(-8) == 线性扫描
+  ok: strict-offset n=33 query(8) == 线性扫描
+  ok: strict-offset n=33 query(630463469) == 线性扫描
+  ok: strict-offset n=33 query(-648538273) == 线性扫描
+  ok: strict-offset n=33 query(-1038603377) == 线性扫描
+  ok: strict-offset n=63 batch == bisect_left（59 key）
+  ok: strict-offset n=63 query(-2147483648) == 线性扫描
+  ok: strict-offset n=63 query(2147483647) == 线性扫描
+  ok: strict-offset n=63 query(-1000000000) == 线性扫描
+  ok: strict-offset n=63 query(1000000000) == 线性扫描
+  ok: strict-offset n=63 query(-31) == 线性扫描
+  ok: strict-offset n=63 query(31) == 线性扫描
+  ok: strict-offset n=63 query(0) == 线性扫描
+  ok: strict-offset n=63 query(-16) == 线性扫描
+  ok: strict-offset n=63 query(16) == 线性扫描
+  ok: strict-offset n=63 query(1421118680) == 线性扫描
+  ok: strict-offset n=63 query(-92033783) == 线性扫描
+  ok: strict-offset n=63 query(1698595667) == 线性扫描
+  ok: strict-offset n=64 batch == bisect_left（59 key）
+  ok: strict-offset n=64 query(-2147483648) == 线性扫描
+  ok: strict-offset n=64 query(2147483647) == 线性扫描
+  ok: strict-offset n=64 query(-1000000000) == 线性扫描
+  ok: strict-offset n=64 query(1000000000) == 线性扫描
+  ok: strict-offset n=64 query(-32) == 线性扫描
+  ok: strict-offset n=64 query(31) == 线性扫描
+  ok: strict-offset n=64 query(0) == 线性扫描
+  ok: strict-offset n=64 query(-16) == 线性扫描
+  ok: strict-offset n=64 query(16) == 线性扫描
+  ok: strict-offset n=64 query(-137745227) == 线性扫描
+  ok: strict-offset n=64 query(-76437363) == 线性扫描
+  ok: strict-offset n=64 query(-1718036739) == 线性扫描
+  ok: strict-offset n=65 batch == bisect_left（59 key）
+  ok: strict-offset n=65 query(-2147483648) == 线性扫描
+  ok: strict-offset n=65 query(2147483647) == 线性扫描
+  ok: strict-offset n=65 query(-1000000000) == 线性扫描
+  ok: strict-offset n=65 query(1000000000) == 线性扫描
+  ok: strict-offset n=65 query(-32) == 线性扫描
+  ok: strict-offset n=65 query(32) == 线性扫描
+  ok: strict-offset n=65 query(0) == 线性扫描
+  ok: strict-offset n=65 query(-16) == 线性扫描
+  ok: strict-offset n=65 query(16) == 线性扫描
+  ok: strict-offset n=65 query(1767085394) == 线性扫描
+  ok: strict-offset n=65 query(-891539060) == 线性扫描
+  ok: strict-offset n=65 query(-1203142105) == 线性扫描
+  ok: strict-offset n=127 batch == bisect_left（59 key）
+  ok: strict-offset n=127 query(-2147483648) == 线性扫描
+  ok: strict-offset n=127 query(2147483647) == 线性扫描
+  ok: strict-offset n=127 query(-1000000000) == 线性扫描
+  ok: strict-offset n=127 query(1000000000) == 线性扫描
+  ok: strict-offset n=127 query(-63) == 线性扫描
+  ok: strict-offset n=127 query(63) == 线性扫描
+  ok: strict-offset n=127 query(0) == 线性扫描
+  ok: strict-offset n=127 query(-32) == 线性扫描
+  ok: strict-offset n=127 query(32) == 线性扫描
+  ok: strict-offset n=127 query(-2106353873) == 线性扫描
+  ok: strict-offset n=127 query(-2113070582) == 线性扫描
+  ok: strict-offset n=127 query(144446238) == 线性扫描
+  ok: strict-offset n=128 batch == bisect_left（59 key）
+  ok: strict-offset n=128 query(-2147483648) == 线性扫描
+  ok: strict-offset n=128 query(2147483647) == 线性扫描
+  ok: strict-offset n=128 query(-1000000000) == 线性扫描
+  ok: strict-offset n=128 query(1000000000) == 线性扫描
+  ok: strict-offset n=128 query(-64) == 线性扫描
+  ok: strict-offset n=128 query(63) == 线性扫描
+  ok: strict-offset n=128 query(0) == 线性扫描
+  ok: strict-offset n=128 query(-32) == 线性扫描
+  ok: strict-offset n=128 query(32) == 线性扫描
+  ok: strict-offset n=128 query(524758433) == 线性扫描
+  ok: strict-offset n=128 query(701862453) == 线性扫描
+  ok: strict-offset n=128 query(1371359701) == 线性扫描
+  ok: strict-offset n=129 batch == bisect_left（59 key）
+  ok: strict-offset n=129 query(-2147483648) == 线性扫描
+  ok: strict-offset n=129 query(2147483647) == 线性扫描
+  ok: strict-offset n=129 query(-1000000000) == 线性扫描
+  ok: strict-offset n=129 query(1000000000) == 线性扫描
+  ok: strict-offset n=129 query(-64) == 线性扫描
+  ok: strict-offset n=129 query(64) == 线性扫描
+  ok: strict-offset n=129 query(0) == 线性扫描
+  ok: strict-offset n=129 query(-32) == 线性扫描
+  ok: strict-offset n=129 query(32) == 线性扫描
+  ok: strict-offset n=129 query(-1382423694) == 线性扫描
+  ok: strict-offset n=129 query(1536672266) == 线性扫描
+  ok: strict-offset n=129 query(-250923448) == 线性扫描
+  ok: strict-offset n=257 batch == bisect_left（59 key）
+  ok: strict-offset n=257 query(-2147483648) == 线性扫描
+  ok: strict-offset n=257 query(2147483647) == 线性扫描
+  ok: strict-offset n=257 query(-1000000000) == 线性扫描
+  ok: strict-offset n=257 query(1000000000) == 线性扫描
+  ok: strict-offset n=257 query(-128) == 线性扫描
+  ok: strict-offset n=257 query(128) == 线性扫描
+  ok: strict-offset n=257 query(0) == 线性扫描
+  ok: strict-offset n=257 query(-64) == 线性扫描
+  ok: strict-offset n=257 query(64) == 线性扫描
+  ok: strict-offset n=257 query(-648889219) == 线性扫描
+  ok: strict-offset n=257 query(971386117) == 线性扫描
+  ok: strict-offset n=257 query(413714483) == 线性扫描
+  ok: strict-offset n=1000 batch == bisect_left（59 key）
+  ok: strict-offset n=1000 query(-2147483648) == 线性扫描
+  ok: strict-offset n=1000 query(2147483647) == 线性扫描
+  ok: strict-offset n=1000 query(-1000000000) == 线性扫描
+  ok: strict-offset n=1000 query(1000000000) == 线性扫描
+  ok: strict-offset n=1000 query(-500) == 线性扫描
+  ok: strict-offset n=1000 query(499) == 线性扫描
+  ok: strict-offset n=1000 query(0) == 线性扫描
+  ok: strict-offset n=1000 query(-250) == 线性扫描
+  ok: strict-offset n=1000 query(250) == 线性扫描
+  ok: strict-offset n=1000 query(-1786723322) == 线性扫描
+  ok: strict-offset n=1000 query(-151649543) == 线性扫描
+  ok: strict-offset n=1000 query(-1392176262) == 线性扫描
+  ok: strict-offset n=2000 batch == bisect_left（59 key）
+  ok: strict-offset n=2000 query(-2147483648) == 线性扫描
+  ok: strict-offset n=2000 query(2147483647) == 线性扫描
+  ok: strict-offset n=2000 query(-1000000000) == 线性扫描
+  ok: strict-offset n=2000 query(1000000000) == 线性扫描
+  ok: strict-offset n=2000 query(-1000) == 线性扫描
+  ok: strict-offset n=2000 query(999) == 线性扫描
+  ok: strict-offset n=2000 query(0) == 线性扫描
+  ok: strict-offset n=2000 query(-500) == 线性扫描
+  ok: strict-offset n=2000 query(500) == 线性扫描
+  ok: strict-offset n=2000 query(1194426015) == 线性扫描
+  ok: strict-offset n=2000 query(233832887) == 线性扫描
+  ok: strict-offset n=2000 query(1251900489) == 线性扫描
+  ok: strict-offset n=20000 batch == bisect_left（59 key）
+  ok: strict-offset n=20000 query(-2147483648) == 线性扫描
+  ok: strict-offset n=20000 query(2147483647) == 线性扫描
+  ok: strict-offset n=20000 query(-1000000000) == 线性扫描
+  ok: strict-offset n=20000 query(1000000000) == 线性扫描
+  ok: strict-offset n=20000 query(-10000) == 线性扫描
+  ok: strict-offset n=20000 query(9999) == 线性扫描
+  ok: strict-offset n=20000 query(0) == 线性扫描
+  ok: strict-offset n=20000 query(-5000) == 线性扫描
+  ok: strict-offset n=20000 query(5000) == 线性扫描
+  ok: strict-offset n=20000 query(1212013233) == 线性扫描
+  ok: strict-offset n=20000 query(1134014782) == 线性扫描
+  ok: strict-offset n=20000 query(-190095146) == 线性扫描
+  ok: narrow-dup n=0 batch == bisect_left（54 key）
+  ok: narrow-dup n=0 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=0 query(2147483647) == 线性扫描
+  ok: narrow-dup n=0 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=0 query(1000000000) == 线性扫描
+  ok: narrow-dup n=0 query(-956471760) == 线性扫描
+  ok: narrow-dup n=0 query(-1071335401) == 线性扫描
+  ok: narrow-dup n=0 query(669779254) == 线性扫描
+  ok: narrow-dup n=0 query(1311805577) == 线性扫描
+  ok: narrow-dup n=0 query(-203104081) == 线性扫描
+  ok: narrow-dup n=0 query(126517169) == 线性扫描
+  ok: narrow-dup n=0 query(896617109) == 线性扫描
+  ok: narrow-dup n=0 query(1417826515) == 线性扫描
+  ok: narrow-dup n=0 空表 -> 0
+  ok: narrow-dup n=1 batch == bisect_left（59 key）
+  ok: narrow-dup n=1 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=1 query(2147483647) == 线性扫描
+  ok: narrow-dup n=1 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=1 query(1000000000) == 线性扫描
+  ok: narrow-dup n=1 query(2) == 线性扫描
+  ok: narrow-dup n=1 query(2) == 线性扫描
+  ok: narrow-dup n=1 query(2) == 线性扫描
+  ok: narrow-dup n=1 query(2) == 线性扫描
+  ok: narrow-dup n=1 query(2) == 线性扫描
+  ok: narrow-dup n=1 query(-1117338316) == 线性扫描
+  ok: narrow-dup n=1 query(518127830) == 线性扫描
+  ok: narrow-dup n=1 query(818348293) == 线性扫描
+  ok: narrow-dup n=2 batch == bisect_left（59 key）
+  ok: narrow-dup n=2 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=2 query(2147483647) == 线性扫描
+  ok: narrow-dup n=2 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=2 query(1000000000) == 线性扫描
+  ok: narrow-dup n=2 query(2) == 线性扫描
+  ok: narrow-dup n=2 query(2) == 线性扫描
+  ok: narrow-dup n=2 query(2) == 线性扫描
+  ok: narrow-dup n=2 query(2) == 线性扫描
+  ok: narrow-dup n=2 query(2) == 线性扫描
+  ok: narrow-dup n=2 query(344670601) == 线性扫描
+  ok: narrow-dup n=2 query(106610624) == 线性扫描
+  ok: narrow-dup n=2 query(-1222683228) == 线性扫描
+  ok: narrow-dup n=3 batch == bisect_left（59 key）
+  ok: narrow-dup n=3 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=3 query(2147483647) == 线性扫描
+  ok: narrow-dup n=3 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=3 query(1000000000) == 线性扫描
+  ok: narrow-dup n=3 query(1) == 线性扫描
+  ok: narrow-dup n=3 query(1) == 线性扫描
+  ok: narrow-dup n=3 query(1) == 线性扫描
+  ok: narrow-dup n=3 query(1) == 线性扫描
+  ok: narrow-dup n=3 query(1) == 线性扫描
+  ok: narrow-dup n=3 query(-425710469) == 线性扫描
+  ok: narrow-dup n=3 query(-1344106153) == 线性扫描
+  ok: narrow-dup n=3 query(-1056620602) == 线性扫描
+  ok: narrow-dup n=31 batch == bisect_left（59 key）
+  ok: narrow-dup n=31 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=31 query(2147483647) == 线性扫描
+  ok: narrow-dup n=31 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=31 query(1000000000) == 线性扫描
+  ok: narrow-dup n=31 query(-3) == 线性扫描
+  ok: narrow-dup n=31 query(3) == 线性扫描
+  ok: narrow-dup n=31 query(1) == 线性扫描
+  ok: narrow-dup n=31 query(-1) == 线性扫描
+  ok: narrow-dup n=31 query(2) == 线性扫描
+  ok: narrow-dup n=31 query(838850194) == 线性扫描
+  ok: narrow-dup n=31 query(501433084) == 线性扫描
+  ok: narrow-dup n=31 query(-424025241) == 线性扫描
+  ok: narrow-dup n=32 batch == bisect_left（59 key）
+  ok: narrow-dup n=32 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=32 query(2147483647) == 线性扫描
+  ok: narrow-dup n=32 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=32 query(1000000000) == 线性扫描
+  ok: narrow-dup n=32 query(-3) == 线性扫描
+  ok: narrow-dup n=32 query(3) == 线性扫描
+  ok: narrow-dup n=32 query(0) == 线性扫描
+  ok: narrow-dup n=32 query(-2) == 线性扫描
+  ok: narrow-dup n=32 query(2) == 线性扫描
+  ok: narrow-dup n=32 query(-549944522) == 线性扫描
+  ok: narrow-dup n=32 query(-720836792) == 线性扫描
+  ok: narrow-dup n=32 query(932223624) == 线性扫描
+  ok: narrow-dup n=33 batch == bisect_left（59 key）
+  ok: narrow-dup n=33 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=33 query(2147483647) == 线性扫描
+  ok: narrow-dup n=33 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=33 query(1000000000) == 线性扫描
+  ok: narrow-dup n=33 query(-3) == 线性扫描
+  ok: narrow-dup n=33 query(3) == 线性扫描
+  ok: narrow-dup n=33 query(1) == 线性扫描
+  ok: narrow-dup n=33 query(-1) == 线性扫描
+  ok: narrow-dup n=33 query(2) == 线性扫描
+  ok: narrow-dup n=33 query(819689241) == 线性扫描
+  ok: narrow-dup n=33 query(123731287) == 线性扫描
+  ok: narrow-dup n=33 query(-1106494987) == 线性扫描
+  ok: narrow-dup n=63 batch == bisect_left（59 key）
+  ok: narrow-dup n=63 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=63 query(2147483647) == 线性扫描
+  ok: narrow-dup n=63 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=63 query(1000000000) == 线性扫描
+  ok: narrow-dup n=63 query(-3) == 线性扫描
+  ok: narrow-dup n=63 query(3) == 线性扫描
+  ok: narrow-dup n=63 query(0) == 线性扫描
+  ok: narrow-dup n=63 query(-2) == 线性扫描
+  ok: narrow-dup n=63 query(1) == 线性扫描
+  ok: narrow-dup n=63 query(-911213290) == 线性扫描
+  ok: narrow-dup n=63 query(892025079) == 线性扫描
+  ok: narrow-dup n=63 query(-1675729968) == 线性扫描
+  ok: narrow-dup n=64 batch == bisect_left（59 key）
+  ok: narrow-dup n=64 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=64 query(2147483647) == 线性扫描
+  ok: narrow-dup n=64 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=64 query(1000000000) == 线性扫描
+  ok: narrow-dup n=64 query(-3) == 线性扫描
+  ok: narrow-dup n=64 query(3) == 线性扫描
+  ok: narrow-dup n=64 query(0) == 线性扫描
+  ok: narrow-dup n=64 query(-2) == 线性扫描
+  ok: narrow-dup n=64 query(2) == 线性扫描
+  ok: narrow-dup n=64 query(-154724256) == 线性扫描
+  ok: narrow-dup n=64 query(-1124734593) == 线性扫描
+  ok: narrow-dup n=64 query(-188755662) == 线性扫描
+  ok: narrow-dup n=65 batch == bisect_left（59 key）
+  ok: narrow-dup n=65 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=65 query(2147483647) == 线性扫描
+  ok: narrow-dup n=65 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=65 query(1000000000) == 线性扫描
+  ok: narrow-dup n=65 query(-3) == 线性扫描
+  ok: narrow-dup n=65 query(3) == 线性扫描
+  ok: narrow-dup n=65 query(0) == 线性扫描
+  ok: narrow-dup n=65 query(-2) == 线性扫描
+  ok: narrow-dup n=65 query(1) == 线性扫描
+  ok: narrow-dup n=65 query(627778963) == 线性扫描
+  ok: narrow-dup n=65 query(-2138174184) == 线性扫描
+  ok: narrow-dup n=65 query(1640766041) == 线性扫描
+  ok: narrow-dup n=127 batch == bisect_left（59 key）
+  ok: narrow-dup n=127 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=127 query(2147483647) == 线性扫描
+  ok: narrow-dup n=127 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=127 query(1000000000) == 线性扫描
+  ok: narrow-dup n=127 query(-3) == 线性扫描
+  ok: narrow-dup n=127 query(3) == 线性扫描
+  ok: narrow-dup n=127 query(0) == 线性扫描
+  ok: narrow-dup n=127 query(-2) == 线性扫描
+  ok: narrow-dup n=127 query(1) == 线性扫描
+  ok: narrow-dup n=127 query(581213760) == 线性扫描
+  ok: narrow-dup n=127 query(-2029676612) == 线性扫描
+  ok: narrow-dup n=127 query(-1819716181) == 线性扫描
+  ok: narrow-dup n=128 batch == bisect_left（59 key）
+  ok: narrow-dup n=128 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=128 query(2147483647) == 线性扫描
+  ok: narrow-dup n=128 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=128 query(1000000000) == 线性扫描
+  ok: narrow-dup n=128 query(-3) == 线性扫描
+  ok: narrow-dup n=128 query(3) == 线性扫描
+  ok: narrow-dup n=128 query(0) == 线性扫描
+  ok: narrow-dup n=128 query(-1) == 线性扫描
+  ok: narrow-dup n=128 query(2) == 线性扫描
+  ok: narrow-dup n=128 query(-1004703415) == 线性扫描
+  ok: narrow-dup n=128 query(724480931) == 线性扫描
+  ok: narrow-dup n=128 query(763458043) == 线性扫描
+  ok: narrow-dup n=129 batch == bisect_left（59 key）
+  ok: narrow-dup n=129 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=129 query(2147483647) == 线性扫描
+  ok: narrow-dup n=129 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=129 query(1000000000) == 线性扫描
+  ok: narrow-dup n=129 query(-3) == 线性扫描
+  ok: narrow-dup n=129 query(3) == 线性扫描
+  ok: narrow-dup n=129 query(0) == 线性扫描
+  ok: narrow-dup n=129 query(-1) == 线性扫描
+  ok: narrow-dup n=129 query(2) == 线性扫描
+  ok: narrow-dup n=129 query(-199241206) == 线性扫描
+  ok: narrow-dup n=129 query(1181291599) == 线性扫描
+  ok: narrow-dup n=129 query(59920202) == 线性扫描
+  ok: narrow-dup n=257 batch == bisect_left（59 key）
+  ok: narrow-dup n=257 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=257 query(2147483647) == 线性扫描
+  ok: narrow-dup n=257 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=257 query(1000000000) == 线性扫描
+  ok: narrow-dup n=257 query(-3) == 线性扫描
+  ok: narrow-dup n=257 query(3) == 线性扫描
+  ok: narrow-dup n=257 query(0) == 线性扫描
+  ok: narrow-dup n=257 query(-2) == 线性扫描
+  ok: narrow-dup n=257 query(2) == 线性扫描
+  ok: narrow-dup n=257 query(-773379602) == 线性扫描
+  ok: narrow-dup n=257 query(-1618149308) == 线性扫描
+  ok: narrow-dup n=257 query(114736780) == 线性扫描
+  ok: narrow-dup n=1000 batch == bisect_left（59 key）
+  ok: narrow-dup n=1000 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=1000 query(2147483647) == 线性扫描
+  ok: narrow-dup n=1000 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=1000 query(1000000000) == 线性扫描
+  ok: narrow-dup n=1000 query(-3) == 线性扫描
+  ok: narrow-dup n=1000 query(3) == 线性扫描
+  ok: narrow-dup n=1000 query(0) == 线性扫描
+  ok: narrow-dup n=1000 query(-2) == 线性扫描
+  ok: narrow-dup n=1000 query(2) == 线性扫描
+  ok: narrow-dup n=1000 query(1225468415) == 线性扫描
+  ok: narrow-dup n=1000 query(1809618571) == 线性扫描
+  ok: narrow-dup n=1000 query(1286167842) == 线性扫描
+  ok: narrow-dup n=2000 batch == bisect_left（59 key）
+  ok: narrow-dup n=2000 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=2000 query(2147483647) == 线性扫描
+  ok: narrow-dup n=2000 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=2000 query(1000000000) == 线性扫描
+  ok: narrow-dup n=2000 query(-3) == 线性扫描
+  ok: narrow-dup n=2000 query(3) == 线性扫描
+  ok: narrow-dup n=2000 query(0) == 线性扫描
+  ok: narrow-dup n=2000 query(-2) == 线性扫描
+  ok: narrow-dup n=2000 query(2) == 线性扫描
+  ok: narrow-dup n=2000 query(-1125878141) == 线性扫描
+  ok: narrow-dup n=2000 query(1246459030) == 线性扫描
+  ok: narrow-dup n=2000 query(371825918) == 线性扫描
+  ok: narrow-dup n=20000 batch == bisect_left（59 key）
+  ok: narrow-dup n=20000 query(-2147483648) == 线性扫描
+  ok: narrow-dup n=20000 query(2147483647) == 线性扫描
+  ok: narrow-dup n=20000 query(-1000000000) == 线性扫描
+  ok: narrow-dup n=20000 query(1000000000) == 线性扫描
+  ok: narrow-dup n=20000 query(-3) == 线性扫描
+  ok: narrow-dup n=20000 query(3) == 线性扫描
+  ok: narrow-dup n=20000 query(0) == 线性扫描
+  ok: narrow-dup n=20000 query(-2) == 线性扫描
+  ok: narrow-dup n=20000 query(2) == 线性扫描
+  ok: narrow-dup n=20000 query(-27042675) == 线性扫描
+  ok: narrow-dup n=20000 query(-2049280957) == 线性扫描
+  ok: narrow-dup n=20000 query(-1755514218) == 线性扫描
+  ok: full-rand n=0 batch == bisect_left（54 key）
+  ok: full-rand n=0 query(-2147483648) == 线性扫描
+  ok: full-rand n=0 query(2147483647) == 线性扫描
+  ok: full-rand n=0 query(-1000000000) == 线性扫描
+  ok: full-rand n=0 query(1000000000) == 线性扫描
+  ok: full-rand n=0 query(-894960338) == 线性扫描
+  ok: full-rand n=0 query(10736838) == 线性扫描
+  ok: full-rand n=0 query(-1155142558) == 线性扫描
+  ok: full-rand n=0 query(2110062726) == 线性扫描
+  ok: full-rand n=0 query(-1041891032) == 线性扫描
+  ok: full-rand n=0 query(-1399659837) == 线性扫描
+  ok: full-rand n=0 query(477826273) == 线性扫描
+  ok: full-rand n=0 query(-1606279055) == 线性扫描
+  ok: full-rand n=0 空表 -> 0
+  ok: full-rand n=1 batch == bisect_left（59 key）
+  ok: full-rand n=1 query(-2147483648) == 线性扫描
+  ok: full-rand n=1 query(2147483647) == 线性扫描
+  ok: full-rand n=1 query(-1000000000) == 线性扫描
+  ok: full-rand n=1 query(1000000000) == 线性扫描
+  ok: full-rand n=1 query(1978375583) == 线性扫描
+  ok: full-rand n=1 query(1978375583) == 线性扫描
+  ok: full-rand n=1 query(1978375583) == 线性扫描
+  ok: full-rand n=1 query(1978375583) == 线性扫描
+  ok: full-rand n=1 query(1978375583) == 线性扫描
+  ok: full-rand n=1 query(-28404219) == 线性扫描
+  ok: full-rand n=1 query(73401693) == 线性扫描
+  ok: full-rand n=1 query(1122718269) == 线性扫描
+  ok: full-rand n=2 batch == bisect_left（59 key）
+  ok: full-rand n=2 query(-2147483648) == 线性扫描
+  ok: full-rand n=2 query(2147483647) == 线性扫描
+  ok: full-rand n=2 query(-1000000000) == 线性扫描
+  ok: full-rand n=2 query(1000000000) == 线性扫描
+  ok: full-rand n=2 query(-1454103998) == 线性扫描
+  ok: full-rand n=2 query(-931805524) == 线性扫描
+  ok: full-rand n=2 query(-931805524) == 线性扫描
+  ok: full-rand n=2 query(-1454103998) == 线性扫描
+  ok: full-rand n=2 query(-931805524) == 线性扫描
+  ok: full-rand n=2 query(1383517029) == 线性扫描
+  ok: full-rand n=2 query(1244962687) == 线性扫描
+  ok: full-rand n=2 query(2116774100) == 线性扫描
+  ok: full-rand n=3 batch == bisect_left（59 key）
+  ok: full-rand n=3 query(-2147483648) == 线性扫描
+  ok: full-rand n=3 query(2147483647) == 线性扫描
+  ok: full-rand n=3 query(-1000000000) == 线性扫描
+  ok: full-rand n=3 query(1000000000) == 线性扫描
+  ok: full-rand n=3 query(415100452) == 线性扫描
+  ok: full-rand n=3 query(636346544) == 线性扫描
+  ok: full-rand n=3 query(566697636) == 线性扫描
+  ok: full-rand n=3 query(415100452) == 线性扫描
+  ok: full-rand n=3 query(636346544) == 线性扫描
+  ok: full-rand n=3 query(1038560152) == 线性扫描
+  ok: full-rand n=3 query(161988051) == 线性扫描
+  ok: full-rand n=3 query(843713171) == 线性扫描
+  ok: full-rand n=31 batch == bisect_left（59 key）
+  ok: full-rand n=31 query(-2147483648) == 线性扫描
+  ok: full-rand n=31 query(2147483647) == 线性扫描
+  ok: full-rand n=31 query(-1000000000) == 线性扫描
+  ok: full-rand n=31 query(1000000000) == 线性扫描
+  ok: full-rand n=31 query(-2057655370) == 线性扫描
+  ok: full-rand n=31 query(1833372031) == 线性扫描
+  ok: full-rand n=31 query(564847940) == 线性扫描
+  ok: full-rand n=31 query(-915694488) == 线性扫描
+  ok: full-rand n=31 query(1090960313) == 线性扫描
+  ok: full-rand n=31 query(-137793464) == 线性扫描
+  ok: full-rand n=31 query(-872963486) == 线性扫描
+  ok: full-rand n=31 query(-625043213) == 线性扫描
+  ok: full-rand n=32 batch == bisect_left（59 key）
+  ok: full-rand n=32 query(-2147483648) == 线性扫描
+  ok: full-rand n=32 query(2147483647) == 线性扫描
+  ok: full-rand n=32 query(-1000000000) == 线性扫描
+  ok: full-rand n=32 query(1000000000) == 线性扫描
+  ok: full-rand n=32 query(-2003344851) == 线性扫描
+  ok: full-rand n=32 query(2047800535) == 线性扫描
+  ok: full-rand n=32 query(105332681) == 线性扫描
+  ok: full-rand n=32 query(-1153719370) == 线性扫描
+  ok: full-rand n=32 query(1215616248) == 线性扫描
+  ok: full-rand n=32 query(368405465) == 线性扫描
+  ok: full-rand n=32 query(-1197672478) == 线性扫描
+  ok: full-rand n=32 query(366250874) == 线性扫描
+  ok: full-rand n=33 batch == bisect_left（59 key）
+  ok: full-rand n=33 query(-2147483648) == 线性扫描
+  ok: full-rand n=33 query(2147483647) == 线性扫描
+  ok: full-rand n=33 query(-1000000000) == 线性扫描
+  ok: full-rand n=33 query(1000000000) == 线性扫描
+  ok: full-rand n=33 query(-2026016192) == 线性扫描
+  ok: full-rand n=33 query(2092778081) == 线性扫描
+  ok: full-rand n=33 query(-470086293) == 线性扫描
+  ok: full-rand n=33 query(-892621393) == 线性扫描
+  ok: full-rand n=33 query(557297811) == 线性扫描
+  ok: full-rand n=33 query(211407368) == 线性扫描
+  ok: full-rand n=33 query(677731172) == 线性扫描
+  ok: full-rand n=33 query(-92207818) == 线性扫描
+  ok: full-rand n=63 batch == bisect_left（59 key）
+  ok: full-rand n=63 query(-2147483648) == 线性扫描
+  ok: full-rand n=63 query(2147483647) == 线性扫描
+  ok: full-rand n=63 query(-1000000000) == 线性扫描
+  ok: full-rand n=63 query(1000000000) == 线性扫描
+  ok: full-rand n=63 query(-2017994015) == 线性扫描
+  ok: full-rand n=63 query(2040801009) == 线性扫描
+  ok: full-rand n=63 query(-208897355) == 线性扫描
+  ok: full-rand n=63 query(-1150630019) == 线性扫描
+  ok: full-rand n=63 query(968453486) == 线性扫描
+  ok: full-rand n=63 query(-464651860) == 线性扫描
+  ok: full-rand n=63 query(1057769626) == 线性扫描
+  ok: full-rand n=63 query(-1116023749) == 线性扫描
+  ok: full-rand n=64 batch == bisect_left（59 key）
+  ok: full-rand n=64 query(-2147483648) == 线性扫描
+  ok: full-rand n=64 query(2147483647) == 线性扫描
+  ok: full-rand n=64 query(-1000000000) == 线性扫描
+  ok: full-rand n=64 query(1000000000) == 线性扫描
+  ok: full-rand n=64 query(-2097257786) == 线性扫描
+  ok: full-rand n=64 query(2111450259) == 线性扫描
+  ok: full-rand n=64 query(2074198) == 线性扫描
+  ok: full-rand n=64 query(-1022728237) == 线性扫描
+  ok: full-rand n=64 query(1142986315) == 线性扫描
+  ok: full-rand n=64 query(1346465824) == 线性扫描
+  ok: full-rand n=64 query(1020550098) == 线性扫描
+  ok: full-rand n=64 query(75667977) == 线性扫描
+  ok: full-rand n=65 batch == bisect_left（59 key）
+  ok: full-rand n=65 query(-2147483648) == 线性扫描
+  ok: full-rand n=65 query(2147483647) == 线性扫描
+  ok: full-rand n=65 query(-1000000000) == 线性扫描
+  ok: full-rand n=65 query(1000000000) == 线性扫描
+  ok: full-rand n=65 query(-2128073034) == 线性扫描
+  ok: full-rand n=65 query(1983822075) == 线性扫描
+  ok: full-rand n=65 query(293774673) == 线性扫描
+  ok: full-rand n=65 query(-748748104) == 线性扫描
+  ok: full-rand n=65 query(1160953199) == 线性扫描
+  ok: full-rand n=65 query(1927608435) == 线性扫描
+  ok: full-rand n=65 query(758973292) == 线性扫描
+  ok: full-rand n=65 query(-636958437) == 线性扫描
+  ok: full-rand n=127 batch == bisect_left（59 key）
+  ok: full-rand n=127 query(-2147483648) == 线性扫描
+  ok: full-rand n=127 query(2147483647) == 线性扫描
+  ok: full-rand n=127 query(-1000000000) == 线性扫描
+  ok: full-rand n=127 query(1000000000) == 线性扫描
+  ok: full-rand n=127 query(-2146316595) == 线性扫描
+  ok: full-rand n=127 query(2122316607) == 线性扫描
+  ok: full-rand n=127 query(-197194439) == 线性扫描
+  ok: full-rand n=127 query(-1295819733) == 线性扫描
+  ok: full-rand n=127 query(818655845) == 线性扫描
+  ok: full-rand n=127 query(-636278781) == 线性扫描
+  ok: full-rand n=127 query(-233670833) == 线性扫描
+  ok: full-rand n=127 query(1954976078) == 线性扫描
+  ok: full-rand n=128 batch == bisect_left（59 key）
+  ok: full-rand n=128 query(-2147483648) == 线性扫描
+  ok: full-rand n=128 query(2147483647) == 线性扫描
+  ok: full-rand n=128 query(-1000000000) == 线性扫描
+  ok: full-rand n=128 query(1000000000) == 线性扫描
+  ok: full-rand n=128 query(-2134158835) == 线性扫描
+  ok: full-rand n=128 query(2121554888) == 线性扫描
+  ok: full-rand n=128 query(190186428) == 线性扫描
+  ok: full-rand n=128 query(-882157762) == 线性扫描
+  ok: full-rand n=128 query(989855854) == 线性扫描
+  ok: full-rand n=128 query(-452668690) == 线性扫描
+  ok: full-rand n=128 query(-1680964735) == 线性扫描
+  ok: full-rand n=128 query(507452795) == 线性扫描
+  ok: full-rand n=129 batch == bisect_left（59 key）
+  ok: full-rand n=129 query(-2147483648) == 线性扫描
+  ok: full-rand n=129 query(2147483647) == 线性扫描
+  ok: full-rand n=129 query(-1000000000) == 线性扫描
+  ok: full-rand n=129 query(1000000000) == 线性扫描
+  ok: full-rand n=129 query(-2135675902) == 线性扫描
+  ok: full-rand n=129 query(2138667574) == 线性扫描
+  ok: full-rand n=129 query(121746078) == 线性扫描
+  ok: full-rand n=129 query(-952306778) == 线性扫描
+  ok: full-rand n=129 query(1051950014) == 线性扫描
+  ok: full-rand n=129 query(513961914) == 线性扫描
+  ok: full-rand n=129 query(1216536187) == 线性扫描
+  ok: full-rand n=129 query(522502970) == 线性扫描
+  ok: full-rand n=257 batch == bisect_left（59 key）
+  ok: full-rand n=257 query(-2147483648) == 线性扫描
+  ok: full-rand n=257 query(2147483647) == 线性扫描
+  ok: full-rand n=257 query(-1000000000) == 线性扫描
+  ok: full-rand n=257 query(1000000000) == 线性扫描
+  ok: full-rand n=257 query(-2144051194) == 线性扫描
+  ok: full-rand n=257 query(2141035596) == 线性扫描
+  ok: full-rand n=257 query(-31341218) == 线性扫描
+  ok: full-rand n=257 query(-1139987409) == 线性扫描
+  ok: full-rand n=257 query(1062856381) == 线性扫描
+  ok: full-rand n=257 query(-1584551728) == 线性扫描
+  ok: full-rand n=257 query(-1044561947) == 线性扫描
+  ok: full-rand n=257 query(2024787130) == 线性扫描
+  ok: full-rand n=1000 batch == bisect_left（59 key）
+  ok: full-rand n=1000 query(-2147483648) == 线性扫描
+  ok: full-rand n=1000 query(2147483647) == 线性扫描
+  ok: full-rand n=1000 query(-1000000000) == 线性扫描
+  ok: full-rand n=1000 query(1000000000) == 线性扫描
+  ok: full-rand n=1000 query(-2146264772) == 线性扫描
+  ok: full-rand n=1000 query(2135866066) == 线性扫描
+  ok: full-rand n=1000 query(-101324061) == 线性扫描
+  ok: full-rand n=1000 query(-1093357713) == 线性扫描
+  ok: full-rand n=1000 query(1042253257) == 线性扫描
+  ok: full-rand n=1000 query(-62040909) == 线性扫描
+  ok: full-rand n=1000 query(-1260880671) == 线性扫描
+  ok: full-rand n=1000 query(-139274524) == 线性扫描
+  ok: full-rand n=2000 batch == bisect_left（59 key）
+  ok: full-rand n=2000 query(-2147483648) == 线性扫描
+  ok: full-rand n=2000 query(2147483647) == 线性扫描
+  ok: full-rand n=2000 query(-1000000000) == 线性扫描
+  ok: full-rand n=2000 query(1000000000) == 线性扫描
+  ok: full-rand n=2000 query(-2142335979) == 线性扫描
+  ok: full-rand n=2000 query(2147231700) == 线性扫描
+  ok: full-rand n=2000 query(78383408) == 线性扫描
+  ok: full-rand n=2000 query(-1067380135) == 线性扫描
+  ok: full-rand n=2000 query(1124264986) == 线性扫描
+  ok: full-rand n=2000 query(966993117) == 线性扫描
+  ok: full-rand n=2000 query(1529482017) == 线性扫描
+  ok: full-rand n=2000 query(-219896655) == 线性扫描
+  ok: full-rand n=20000 batch == bisect_left（59 key）
+  ok: full-rand n=20000 query(-2147483648) == 线性扫描
+  ok: full-rand n=20000 query(2147483647) == 线性扫描
+  ok: full-rand n=20000 query(-1000000000) == 线性扫描
+  ok: full-rand n=20000 query(1000000000) == 线性扫描
+  ok: full-rand n=20000 query(-2147193199) == 线性扫描
+  ok: full-rand n=20000 query(2147157899) == 线性扫描
+  ok: full-rand n=20000 query(11999834) == 线性扫描
+  ok: full-rand n=20000 query(-1032001949) == 线性扫描
+  ok: full-rand n=20000 query(1073149873) == 线性扫描
+  ok: full-rand n=20000 query(-316286465) == 线性扫描
+  ok: full-rand n=20000 query(1954204129) == 线性扫描
+  ok: full-rand n=20000 query(-521141100) == 线性扫描
+  ok: equal n=0 batch == bisect_left（54 key）
+  ok: equal n=0 query(-2147483648) == 线性扫描
+  ok: equal n=0 query(2147483647) == 线性扫描
+  ok: equal n=0 query(-1000000000) == 线性扫描
+  ok: equal n=0 query(1000000000) == 线性扫描
+  ok: equal n=0 query(551517888) == 线性扫描
+  ok: equal n=0 query(1205831148) == 线性扫描
+  ok: equal n=0 query(2128810727) == 线性扫描
+  ok: equal n=0 query(-693015664) == 线性扫描
+  ok: equal n=0 query(-665170544) == 线性扫描
+  ok: equal n=0 query(-1098762108) == 线性扫描
+  ok: equal n=0 query(-88187106) == 线性扫描
+  ok: equal n=0 query(-169292195) == 线性扫描
+  ok: equal n=0 空表 -> 0
+  ok: equal n=1 batch == bisect_left（59 key）
+  ok: equal n=1 query(-2147483648) == 线性扫描
+  ok: equal n=1 query(2147483647) == 线性扫描
+  ok: equal n=1 query(-1000000000) == 线性扫描
+  ok: equal n=1 query(1000000000) == 线性扫描
+  ok: equal n=1 query(42) == 线性扫描
+  ok: equal n=1 query(42) == 线性扫描
+  ok: equal n=1 query(42) == 线性扫描
+  ok: equal n=1 query(42) == 线性扫描
+  ok: equal n=1 query(42) == 线性扫描
+  ok: equal n=1 query(-2044306210) == 线性扫描
+  ok: equal n=1 query(1815637553) == 线性扫描
+  ok: equal n=1 query(-1190221431) == 线性扫描
+  ok: equal n=2 batch == bisect_left（59 key）
+  ok: equal n=2 query(-2147483648) == 线性扫描
+  ok: equal n=2 query(2147483647) == 线性扫描
+  ok: equal n=2 query(-1000000000) == 线性扫描
+  ok: equal n=2 query(1000000000) == 线性扫描
+  ok: equal n=2 query(42) == 线性扫描
+  ok: equal n=2 query(42) == 线性扫描
+  ok: equal n=2 query(42) == 线性扫描
+  ok: equal n=2 query(42) == 线性扫描
+  ok: equal n=2 query(42) == 线性扫描
+  ok: equal n=2 query(-820783680) == 线性扫描
+  ok: equal n=2 query(-2127342669) == 线性扫描
+  ok: equal n=2 query(-561402487) == 线性扫描
+  ok: equal n=3 batch == bisect_left（59 key）
+  ok: equal n=3 query(-2147483648) == 线性扫描
+  ok: equal n=3 query(2147483647) == 线性扫描
+  ok: equal n=3 query(-1000000000) == 线性扫描
+  ok: equal n=3 query(1000000000) == 线性扫描
+  ok: equal n=3 query(42) == 线性扫描
+  ok: equal n=3 query(42) == 线性扫描
+  ok: equal n=3 query(42) == 线性扫描
+  ok: equal n=3 query(42) == 线性扫描
+  ok: equal n=3 query(42) == 线性扫描
+  ok: equal n=3 query(-180506172) == 线性扫描
+  ok: equal n=3 query(-1633930783) == 线性扫描
+  ok: equal n=3 query(1280127443) == 线性扫描
+  ok: equal n=31 batch == bisect_left（59 key）
+  ok: equal n=31 query(-2147483648) == 线性扫描
+  ok: equal n=31 query(2147483647) == 线性扫描
+  ok: equal n=31 query(-1000000000) == 线性扫描
+  ok: equal n=31 query(1000000000) == 线性扫描
+  ok: equal n=31 query(42) == 线性扫描
+  ok: equal n=31 query(42) == 线性扫描
+  ok: equal n=31 query(42) == 线性扫描
+  ok: equal n=31 query(42) == 线性扫描
+  ok: equal n=31 query(42) == 线性扫描
+  ok: equal n=31 query(1092787985) == 线性扫描
+  ok: equal n=31 query(-499313863) == 线性扫描
+  ok: equal n=31 query(-450942668) == 线性扫描
+  ok: equal n=32 batch == bisect_left（59 key）
+  ok: equal n=32 query(-2147483648) == 线性扫描
+  ok: equal n=32 query(2147483647) == 线性扫描
+  ok: equal n=32 query(-1000000000) == 线性扫描
+  ok: equal n=32 query(1000000000) == 线性扫描
+  ok: equal n=32 query(42) == 线性扫描
+  ok: equal n=32 query(42) == 线性扫描
+  ok: equal n=32 query(42) == 线性扫描
+  ok: equal n=32 query(42) == 线性扫描
+  ok: equal n=32 query(42) == 线性扫描
+  ok: equal n=32 query(-104617913) == 线性扫描
+  ok: equal n=32 query(-1400877071) == 线性扫描
+  ok: equal n=32 query(-508476998) == 线性扫描
+  ok: equal n=33 batch == bisect_left（59 key）
+  ok: equal n=33 query(-2147483648) == 线性扫描
+  ok: equal n=33 query(2147483647) == 线性扫描
+  ok: equal n=33 query(-1000000000) == 线性扫描
+  ok: equal n=33 query(1000000000) == 线性扫描
+  ok: equal n=33 query(42) == 线性扫描
+  ok: equal n=33 query(42) == 线性扫描
+  ok: equal n=33 query(42) == 线性扫描
+  ok: equal n=33 query(42) == 线性扫描
+  ok: equal n=33 query(42) == 线性扫描
+  ok: equal n=33 query(2105973968) == 线性扫描
+  ok: equal n=33 query(-626792511) == 线性扫描
+  ok: equal n=33 query(-373479763) == 线性扫描
+  ok: equal n=63 batch == bisect_left（59 key）
+  ok: equal n=63 query(-2147483648) == 线性扫描
+  ok: equal n=63 query(2147483647) == 线性扫描
+  ok: equal n=63 query(-1000000000) == 线性扫描
+  ok: equal n=63 query(1000000000) == 线性扫描
+  ok: equal n=63 query(42) == 线性扫描
+  ok: equal n=63 query(42) == 线性扫描
+  ok: equal n=63 query(42) == 线性扫描
+  ok: equal n=63 query(42) == 线性扫描
+  ok: equal n=63 query(42) == 线性扫描
+  ok: equal n=63 query(1128031974) == 线性扫描
+  ok: equal n=63 query(288821935) == 线性扫描
+  ok: equal n=63 query(-1733911457) == 线性扫描
+  ok: equal n=64 batch == bisect_left（59 key）
+  ok: equal n=64 query(-2147483648) == 线性扫描
+  ok: equal n=64 query(2147483647) == 线性扫描
+  ok: equal n=64 query(-1000000000) == 线性扫描
+  ok: equal n=64 query(1000000000) == 线性扫描
+  ok: equal n=64 query(42) == 线性扫描
+  ok: equal n=64 query(42) == 线性扫描
+  ok: equal n=64 query(42) == 线性扫描
+  ok: equal n=64 query(42) == 线性扫描
+  ok: equal n=64 query(42) == 线性扫描
+  ok: equal n=64 query(-6901739) == 线性扫描
+  ok: equal n=64 query(-816319448) == 线性扫描
+  ok: equal n=64 query(-1438281418) == 线性扫描
+  ok: equal n=65 batch == bisect_left（59 key）
+  ok: equal n=65 query(-2147483648) == 线性扫描
+  ok: equal n=65 query(2147483647) == 线性扫描
+  ok: equal n=65 query(-1000000000) == 线性扫描
+  ok: equal n=65 query(1000000000) == 线性扫描
+  ok: equal n=65 query(42) == 线性扫描
+  ok: equal n=65 query(42) == 线性扫描
+  ok: equal n=65 query(42) == 线性扫描
+  ok: equal n=65 query(42) == 线性扫描
+  ok: equal n=65 query(42) == 线性扫描
+  ok: equal n=65 query(-442651790) == 线性扫描
+  ok: equal n=65 query(400543447) == 线性扫描
+  ok: equal n=65 query(-93071973) == 线性扫描
+  ok: equal n=127 batch == bisect_left（59 key）
+  ok: equal n=127 query(-2147483648) == 线性扫描
+  ok: equal n=127 query(2147483647) == 线性扫描
+  ok: equal n=127 query(-1000000000) == 线性扫描
+  ok: equal n=127 query(1000000000) == 线性扫描
+  ok: equal n=127 query(42) == 线性扫描
+  ok: equal n=127 query(42) == 线性扫描
+  ok: equal n=127 query(42) == 线性扫描
+  ok: equal n=127 query(42) == 线性扫描
+  ok: equal n=127 query(42) == 线性扫描
+  ok: equal n=127 query(1578292423) == 线性扫描
+  ok: equal n=127 query(-852157701) == 线性扫描
+  ok: equal n=127 query(1400132394) == 线性扫描
+  ok: equal n=128 batch == bisect_left（59 key）
+  ok: equal n=128 query(-2147483648) == 线性扫描
+  ok: equal n=128 query(2147483647) == 线性扫描
+  ok: equal n=128 query(-1000000000) == 线性扫描
+  ok: equal n=128 query(1000000000) == 线性扫描
+  ok: equal n=128 query(42) == 线性扫描
+  ok: equal n=128 query(42) == 线性扫描
+  ok: equal n=128 query(42) == 线性扫描
+  ok: equal n=128 query(42) == 线性扫描
+  ok: equal n=128 query(42) == 线性扫描
+  ok: equal n=128 query(-333148121) == 线性扫描
+  ok: equal n=128 query(-1664745083) == 线性扫描
+  ok: equal n=128 query(877984689) == 线性扫描
+  ok: equal n=129 batch == bisect_left（59 key）
+  ok: equal n=129 query(-2147483648) == 线性扫描
+  ok: equal n=129 query(2147483647) == 线性扫描
+  ok: equal n=129 query(-1000000000) == 线性扫描
+  ok: equal n=129 query(1000000000) == 线性扫描
+  ok: equal n=129 query(42) == 线性扫描
+  ok: equal n=129 query(42) == 线性扫描
+  ok: equal n=129 query(42) == 线性扫描
+  ok: equal n=129 query(42) == 线性扫描
+  ok: equal n=129 query(42) == 线性扫描
+  ok: equal n=129 query(-446151618) == 线性扫描
+  ok: equal n=129 query(-580656275) == 线性扫描
+  ok: equal n=129 query(83647640) == 线性扫描
+  ok: equal n=257 batch == bisect_left（59 key）
+  ok: equal n=257 query(-2147483648) == 线性扫描
+  ok: equal n=257 query(2147483647) == 线性扫描
+  ok: equal n=257 query(-1000000000) == 线性扫描
+  ok: equal n=257 query(1000000000) == 线性扫描
+  ok: equal n=257 query(42) == 线性扫描
+  ok: equal n=257 query(42) == 线性扫描
+  ok: equal n=257 query(42) == 线性扫描
+  ok: equal n=257 query(42) == 线性扫描
+  ok: equal n=257 query(42) == 线性扫描
+  ok: equal n=257 query(1518455876) == 线性扫描
+  ok: equal n=257 query(1922921758) == 线性扫描
+  ok: equal n=257 query(2096645006) == 线性扫描
+  ok: equal n=1000 batch == bisect_left（59 key）
+  ok: equal n=1000 query(-2147483648) == 线性扫描
+  ok: equal n=1000 query(2147483647) == 线性扫描
+  ok: equal n=1000 query(-1000000000) == 线性扫描
+  ok: equal n=1000 query(1000000000) == 线性扫描
+  ok: equal n=1000 query(42) == 线性扫描
+  ok: equal n=1000 query(42) == 线性扫描
+  ok: equal n=1000 query(42) == 线性扫描
+  ok: equal n=1000 query(42) == 线性扫描
+  ok: equal n=1000 query(42) == 线性扫描
+  ok: equal n=1000 query(-1958148338) == 线性扫描
+  ok: equal n=1000 query(697886426) == 线性扫描
+  ok: equal n=1000 query(1193453083) == 线性扫描
+  ok: equal n=2000 batch == bisect_left（59 key）
+  ok: equal n=2000 query(-2147483648) == 线性扫描
+  ok: equal n=2000 query(2147483647) == 线性扫描
+  ok: equal n=2000 query(-1000000000) == 线性扫描
+  ok: equal n=2000 query(1000000000) == 线性扫描
+  ok: equal n=2000 query(42) == 线性扫描
+  ok: equal n=2000 query(42) == 线性扫描
+  ok: equal n=2000 query(42) == 线性扫描
+  ok: equal n=2000 query(42) == 线性扫描
+  ok: equal n=2000 query(42) == 线性扫描
+  ok: equal n=2000 query(1857524939) == 线性扫描
+  ok: equal n=2000 query(733260362) == 线性扫描
+  ok: equal n=2000 query(-996375511) == 线性扫描
+  ok: equal n=20000 batch == bisect_left（59 key）
+  ok: equal n=20000 query(-2147483648) == 线性扫描
+  ok: equal n=20000 query(2147483647) == 线性扫描
+  ok: equal n=20000 query(-1000000000) == 线性扫描
+  ok: equal n=20000 query(1000000000) == 线性扫描
+  ok: equal n=20000 query(42) == 线性扫描
+  ok: equal n=20000 query(42) == 线性扫描
+  ok: equal n=20000 query(42) == 线性扫描
+  ok: equal n=20000 query(42) == 线性扫描
+  ok: equal n=20000 query(42) == 线性扫描
+  ok: equal n=20000 query(2100144048) == 线性扫描
+  ok: equal n=20000 query(-381094580) == 线性扫描
+  ok: equal n=20000 query(1016727179) == 线性扫描
+  ok: mod37 n=0 batch == bisect_left（54 key）
+  ok: mod37 n=0 query(-2147483648) == 线性扫描
+  ok: mod37 n=0 query(2147483647) == 线性扫描
+  ok: mod37 n=0 query(-1000000000) == 线性扫描
+  ok: mod37 n=0 query(1000000000) == 线性扫描
+  ok: mod37 n=0 query(988651296) == 线性扫描
+  ok: mod37 n=0 query(-492828714) == 线性扫描
+  ok: mod37 n=0 query(143763086) == 线性扫描
+  ok: mod37 n=0 query(-1500199275) == 线性扫描
+  ok: mod37 n=0 query(-1058021743) == 线性扫描
+  ok: mod37 n=0 query(-485185945) == 线性扫描
+  ok: mod37 n=0 query(1974385728) == 线性扫描
+  ok: mod37 n=0 query(741754703) == 线性扫描
+  ok: mod37 n=0 空表 -> 0
+  ok: mod37 n=1 batch == bisect_left（59 key）
+  ok: mod37 n=1 query(-2147483648) == 线性扫描
+  ok: mod37 n=1 query(2147483647) == 线性扫描
+  ok: mod37 n=1 query(-1000000000) == 线性扫描
+  ok: mod37 n=1 query(1000000000) == 线性扫描
+  ok: mod37 n=1 query(0) == 线性扫描
+  ok: mod37 n=1 query(0) == 线性扫描
+  ok: mod37 n=1 query(0) == 线性扫描
+  ok: mod37 n=1 query(0) == 线性扫描
+  ok: mod37 n=1 query(0) == 线性扫描
+  ok: mod37 n=1 query(1207660599) == 线性扫描
+  ok: mod37 n=1 query(1734553445) == 线性扫描
+  ok: mod37 n=1 query(1651956631) == 线性扫描
+  ok: mod37 n=2 batch == bisect_left（59 key）
+  ok: mod37 n=2 query(-2147483648) == 线性扫描
+  ok: mod37 n=2 query(2147483647) == 线性扫描
+  ok: mod37 n=2 query(-1000000000) == 线性扫描
+  ok: mod37 n=2 query(1000000000) == 线性扫描
+  ok: mod37 n=2 query(0) == 线性扫描
+  ok: mod37 n=2 query(37) == 线性扫描
+  ok: mod37 n=2 query(37) == 线性扫描
+  ok: mod37 n=2 query(0) == 线性扫描
+  ok: mod37 n=2 query(37) == 线性扫描
+  ok: mod37 n=2 query(-1817777026) == 线性扫描
+  ok: mod37 n=2 query(960233090) == 线性扫描
+  ok: mod37 n=2 query(-763693630) == 线性扫描
+  ok: mod37 n=3 batch == bisect_left（59 key）
+  ok: mod37 n=3 query(-2147483648) == 线性扫描
+  ok: mod37 n=3 query(2147483647) == 线性扫描
+  ok: mod37 n=3 query(-1000000000) == 线性扫描
+  ok: mod37 n=3 query(1000000000) == 线性扫描
+  ok: mod37 n=3 query(0) == 线性扫描
+  ok: mod37 n=3 query(74) == 线性扫描
+  ok: mod37 n=3 query(37) == 线性扫描
+  ok: mod37 n=3 query(0) == 线性扫描
+  ok: mod37 n=3 query(74) == 线性扫描
+  ok: mod37 n=3 query(889816951) == 线性扫描
+  ok: mod37 n=3 query(1141899977) == 线性扫描
+  ok: mod37 n=3 query(1102683097) == 线性扫描
+  ok: mod37 n=31 batch == bisect_left（59 key）
+  ok: mod37 n=31 query(-2147483648) == 线性扫描
+  ok: mod37 n=31 query(2147483647) == 线性扫描
+  ok: mod37 n=31 query(-1000000000) == 线性扫描
+  ok: mod37 n=31 query(1000000000) == 线性扫描
+  ok: mod37 n=31 query(0) == 线性扫描
+  ok: mod37 n=31 query(999) == 线性扫描
+  ok: mod37 n=31 query(444) == 线性扫描
+  ok: mod37 n=31 query(148) == 线性扫描
+  ok: mod37 n=31 query(740) == 线性扫描
+  ok: mod37 n=31 query(1614216352) == 线性扫描
+  ok: mod37 n=31 query(42618019) == 线性扫描
+  ok: mod37 n=31 query(-1910695721) == 线性扫描
+  ok: mod37 n=32 batch == bisect_left（59 key）
+  ok: mod37 n=32 query(-2147483648) == 线性扫描
+  ok: mod37 n=32 query(2147483647) == 线性扫描
+  ok: mod37 n=32 query(-1000000000) == 线性扫描
+  ok: mod37 n=32 query(1000000000) == 线性扫描
+  ok: mod37 n=32 query(0) == 线性扫描
+  ok: mod37 n=32 query(999) == 线性扫描
+  ok: mod37 n=32 query(444) == 线性扫描
+  ok: mod37 n=32 query(148) == 线性扫描
+  ok: mod37 n=32 query(740) == 线性扫描
+  ok: mod37 n=32 query(73529200) == 线性扫描
+  ok: mod37 n=32 query(-1517588361) == 线性扫描
+  ok: mod37 n=32 query(-566047699) == 线性扫描
+  ok: mod37 n=33 batch == bisect_left（59 key）
+  ok: mod37 n=33 query(-2147483648) == 线性扫描
+  ok: mod37 n=33 query(2147483647) == 线性扫描
+  ok: mod37 n=33 query(-1000000000) == 线性扫描
+  ok: mod37 n=33 query(1000000000) == 线性扫描
+  ok: mod37 n=33 query(0) == 线性扫描
+  ok: mod37 n=33 query(999) == 线性扫描
+  ok: mod37 n=33 query(407) == 线性扫描
+  ok: mod37 n=33 query(148) == 线性扫描
+  ok: mod37 n=33 query(703) == 线性扫描
+  ok: mod37 n=33 query(-578639294) == 线性扫描
+  ok: mod37 n=33 query(2087095300) == 线性扫描
+  ok: mod37 n=33 query(1683458627) == 线性扫描
+  ok: mod37 n=63 batch == bisect_left（59 key）
+  ok: mod37 n=63 query(-2147483648) == 线性扫描
+  ok: mod37 n=63 query(2147483647) == 线性扫描
+  ok: mod37 n=63 query(-1000000000) == 线性扫描
+  ok: mod37 n=63 query(1000000000) == 线性扫描
+  ok: mod37 n=63 query(0) == 线性扫描
+  ok: mod37 n=63 query(999) == 线性扫描
+  ok: mod37 n=63 query(443) == 线性扫描
+  ok: mod37 n=63 query(185) == 线性扫描
+  ok: mod37 n=63 query(739) == 线性扫描
+  ok: mod37 n=63 query(741447155) == 线性扫描
+  ok: mod37 n=63 query(845144884) == 线性扫描
+  ok: mod37 n=63 query(-1748224861) == 线性扫描
+  ok: mod37 n=64 batch == bisect_left（59 key）
+  ok: mod37 n=64 query(-2147483648) == 线性扫描
+  ok: mod37 n=64 query(2147483647) == 线性扫描
+  ok: mod37 n=64 query(-1000000000) == 线性扫描
+  ok: mod37 n=64 query(1000000000) == 线性扫描
+  ok: mod37 n=64 query(0) == 线性扫描
+  ok: mod37 n=64 query(999) == 线性扫描
+  ok: mod37 n=64 query(443) == 线性扫描
+  ok: mod37 n=64 query(220) == 线性扫描
+  ok: mod37 n=64 query(739) == 线性扫描
+  ok: mod37 n=64 query(1250343874) == 线性扫描
+  ok: mod37 n=64 query(-1904688239) == 线性扫描
+  ok: mod37 n=64 query(991553163) == 线性扫描
+  ok: mod37 n=65 batch == bisect_left（59 key）
+  ok: mod37 n=65 query(-2147483648) == 线性扫描
+  ok: mod37 n=65 query(2147483647) == 线性扫描
+  ok: mod37 n=65 query(-1000000000) == 线性扫描
+  ok: mod37 n=65 query(1000000000) == 线性扫描
+  ok: mod37 n=65 query(0) == 线性扫描
+  ok: mod37 n=65 query(999) == 线性扫描
+  ok: mod37 n=65 query(407) == 线性扫描
+  ok: mod37 n=65 query(220) == 线性扫描
+  ok: mod37 n=65 query(703) == 线性扫描
+  ok: mod37 n=65 query(-515573687) == 线性扫描
+  ok: mod37 n=65 query(1572017619) == 线性扫描
+  ok: mod37 n=65 query(-1283900396) == 线性扫描
+  ok: mod37 n=127 batch == bisect_left（59 key）
+  ok: mod37 n=127 query(-2147483648) == 线性扫描
+  ok: mod37 n=127 query(2147483647) == 线性扫描
+  ok: mod37 n=127 query(-1000000000) == 线性扫描
+  ok: mod37 n=127 query(1000000000) == 线性扫描
+  ok: mod37 n=127 query(0) == 线性扫描
+  ok: mod37 n=127 query(999) == 线性扫描
+  ok: mod37 n=127 query(479) == 线性扫描
+  ok: mod37 n=127 query(255) == 线性扫描
+  ok: mod37 n=127 query(737) == 线性扫描
+  ok: mod37 n=127 query(404777021) == 线性扫描
+  ok: mod37 n=127 query(488204827) == 线性扫描
+  ok: mod37 n=127 query(628652283) == 线性扫描
+  ok: mod37 n=128 batch == bisect_left（59 key）
+  ok: mod37 n=128 query(-2147483648) == 线性扫描
+  ok: mod37 n=128 query(2147483647) == 线性扫描
+  ok: mod37 n=128 query(-1000000000) == 线性扫描
+  ok: mod37 n=128 query(1000000000) == 线性扫描
+  ok: mod37 n=128 query(0) == 线性扫描
+  ok: mod37 n=128 query(999) == 线性扫描
+  ok: mod37 n=128 query(480) == 线性扫描
+  ok: mod37 n=128 query(256) == 线性扫描
+  ok: mod37 n=128 query(737) == 线性扫描
+  ok: mod37 n=128 query(-1831413736) == 线性扫描
+  ok: mod37 n=128 query(1221064791) == 线性扫描
+  ok: mod37 n=128 query(-757061908) == 线性扫描
+  ok: mod37 n=129 batch == bisect_left（59 key）
+  ok: mod37 n=129 query(-2147483648) == 线性扫描
+  ok: mod37 n=129 query(2147483647) == 线性扫描
+  ok: mod37 n=129 query(-1000000000) == 线性扫描
+  ok: mod37 n=129 query(1000000000) == 线性扫描
+  ok: mod37 n=129 query(0) == 线性扫描
+  ok: mod37 n=129 query(999) == 线性扫描
+  ok: mod37 n=129 query(480) == 线性扫描
+  ok: mod37 n=129 query(256) == 线性扫描
+  ok: mod37 n=129 query(736) == 线性扫描
+  ok: mod37 n=129 query(1306722802) == 线性扫描
+  ok: mod37 n=129 query(1449204807) == 线性扫描
+  ok: mod37 n=129 query(-1547088934) == 线性扫描
+  ok: mod37 n=257 batch == bisect_left（59 key）
+  ok: mod37 n=257 query(-2147483648) == 线性扫描
+  ok: mod37 n=257 query(2147483647) == 线性扫描
+  ok: mod37 n=257 query(-1000000000) == 线性扫描
+  ok: mod37 n=257 query(1000000000) == 线性扫描
+  ok: mod37 n=257 query(0) == 线性扫描
+  ok: mod37 n=257 query(999) == 线性扫描
+  ok: mod37 n=257 query(479) == 线性扫描
+  ok: mod37 n=257 query(253) == 线性扫描
+  ok: mod37 n=257 query(739) == 线性扫描
+  ok: mod37 n=257 query(-804611988) == 线性扫描
+  ok: mod37 n=257 query(-1190128152) == 线性扫描
+  ok: mod37 n=257 query(-941217342) == 线性扫描
+  ok: mod37 n=1000 batch == bisect_left（59 key）
+  ok: mod37 n=1000 query(-2147483648) == 线性扫描
+  ok: mod37 n=1000 query(2147483647) == 线性扫描
+  ok: mod37 n=1000 query(-1000000000) == 线性扫描
+  ok: mod37 n=1000 query(1000000000) == 线性扫描
+  ok: mod37 n=1000 query(0) == 线性扫描
+  ok: mod37 n=1000 query(999) == 线性扫描
+  ok: mod37 n=1000 query(500) == 线性扫描
+  ok: mod37 n=1000 query(250) == 线性扫描
+  ok: mod37 n=1000 query(750) == 线性扫描
+  ok: mod37 n=1000 query(-1277552077) == 线性扫描
+  ok: mod37 n=1000 query(-591823724) == 线性扫描
+  ok: mod37 n=1000 query(-1972847963) == 线性扫描
+  ok: mod37 n=2000 batch == bisect_left（59 key）
+  ok: mod37 n=2000 query(-2147483648) == 线性扫描
+  ok: mod37 n=2000 query(2147483647) == 线性扫描
+  ok: mod37 n=2000 query(-1000000000) == 线性扫描
+  ok: mod37 n=2000 query(1000000000) == 线性扫描
+  ok: mod37 n=2000 query(0) == 线性扫描
+  ok: mod37 n=2000 query(999) == 线性扫描
+  ok: mod37 n=2000 query(500) == 线性扫描
+  ok: mod37 n=2000 query(250) == 线性扫描
+  ok: mod37 n=2000 query(750) == 线性扫描
+  ok: mod37 n=2000 query(1464195456) == 线性扫描
+  ok: mod37 n=2000 query(-638201162) == 线性扫描
+  ok: mod37 n=2000 query(-1330174248) == 线性扫描
+  ok: mod37 n=20000 batch == bisect_left（59 key）
+  ok: mod37 n=20000 query(-2147483648) == 线性扫描
+  ok: mod37 n=20000 query(2147483647) == 线性扫描
+  ok: mod37 n=20000 query(-1000000000) == 线性扫描
+  ok: mod37 n=20000 query(1000000000) == 线性扫描
+  ok: mod37 n=20000 query(0) == 线性扫描
+  ok: mod37 n=20000 query(999) == 线性扫描
+  ok: mod37 n=20000 query(500) == 线性扫描
+  ok: mod37 n=20000 query(250) == 线性扫描
+  ok: mod37 n=20000 query(750) == 线性扫描
+  ok: mod37 n=20000 query(204917231) == 线性扫描
+  ok: mod37 n=20000 query(-646654672) == 线性扫描
+  ok: mod37 n=20000 query(1866056477) == 线性扫描
+  ok: runs n=0 batch == bisect_left（54 key）
+  ok: runs n=0 query(-2147483648) == 线性扫描
+  ok: runs n=0 query(2147483647) == 线性扫描
+  ok: runs n=0 query(-1000000000) == 线性扫描
+  ok: runs n=0 query(1000000000) == 线性扫描
+  ok: runs n=0 query(659222133) == 线性扫描
+  ok: runs n=0 query(-1252271940) == 线性扫描
+  ok: runs n=0 query(122459209) == 线性扫描
+  ok: runs n=0 query(-434393568) == 线性扫描
+  ok: runs n=0 query(-2142367248) == 线性扫描
+  ok: runs n=0 query(-1871541674) == 线性扫描
+  ok: runs n=0 query(-204269088) == 线性扫描
+  ok: runs n=0 query(-1828741166) == 线性扫描
+  ok: runs n=0 空表 -> 0
+  ok: runs n=1 batch == bisect_left（59 key）
+  ok: runs n=1 query(-2147483648) == 线性扫描
+  ok: runs n=1 query(2147483647) == 线性扫描
+  ok: runs n=1 query(-1000000000) == 线性扫描
+  ok: runs n=1 query(1000000000) == 线性扫描
+  ok: runs n=1 query(0) == 线性扫描
+  ok: runs n=1 query(0) == 线性扫描
+  ok: runs n=1 query(0) == 线性扫描
+  ok: runs n=1 query(0) == 线性扫描
+  ok: runs n=1 query(0) == 线性扫描
+  ok: runs n=1 query(-2129848463) == 线性扫描
+  ok: runs n=1 query(1620082094) == 线性扫描
+  ok: runs n=1 query(-1088007786) == 线性扫描
+  ok: runs n=2 batch == bisect_left（59 key）
+  ok: runs n=2 query(-2147483648) == 线性扫描
+  ok: runs n=2 query(2147483647) == 线性扫描
+  ok: runs n=2 query(-1000000000) == 线性扫描
+  ok: runs n=2 query(1000000000) == 线性扫描
+  ok: runs n=2 query(0) == 线性扫描
+  ok: runs n=2 query(0) == 线性扫描
+  ok: runs n=2 query(0) == 线性扫描
+  ok: runs n=2 query(0) == 线性扫描
+  ok: runs n=2 query(0) == 线性扫描
+  ok: runs n=2 query(-581630093) == 线性扫描
+  ok: runs n=2 query(1400905055) == 线性扫描
+  ok: runs n=2 query(400041074) == 线性扫描
+  ok: runs n=3 batch == bisect_left（59 key）
+  ok: runs n=3 query(-2147483648) == 线性扫描
+  ok: runs n=3 query(2147483647) == 线性扫描
+  ok: runs n=3 query(-1000000000) == 线性扫描
+  ok: runs n=3 query(1000000000) == 线性扫描
+  ok: runs n=3 query(0) == 线性扫描
+  ok: runs n=3 query(0) == 线性扫描
+  ok: runs n=3 query(0) == 线性扫描
+  ok: runs n=3 query(0) == 线性扫描
+  ok: runs n=3 query(0) == 线性扫描
+  ok: runs n=3 query(1538681248) == 线性扫描
+  ok: runs n=3 query(-2014312382) == 线性扫描
+  ok: runs n=3 query(-1083685886) == 线性扫描
+  ok: runs n=31 batch == bisect_left（59 key）
+  ok: runs n=31 query(-2147483648) == 线性扫描
+  ok: runs n=31 query(2147483647) == 线性扫描
+  ok: runs n=31 query(-1000000000) == 线性扫描
+  ok: runs n=31 query(1000000000) == 线性扫描
+  ok: runs n=31 query(0) == 线性扫描
+  ok: runs n=31 query(10) == 线性扫描
+  ok: runs n=31 query(0) == 线性扫描
+  ok: runs n=31 query(0) == 线性扫描
+  ok: runs n=31 query(10) == 线性扫描
+  ok: runs n=31 query(10496763) == 线性扫描
+  ok: runs n=31 query(149918943) == 线性扫描
+  ok: runs n=31 query(1618475905) == 线性扫描
+  ok: runs n=32 batch == bisect_left（59 key）
+  ok: runs n=32 query(-2147483648) == 线性扫描
+  ok: runs n=32 query(2147483647) == 线性扫描
+  ok: runs n=32 query(-1000000000) == 线性扫描
+  ok: runs n=32 query(1000000000) == 线性扫描
+  ok: runs n=32 query(0) == 线性扫描
+  ok: runs n=32 query(10) == 线性扫描
+  ok: runs n=32 query(10) == 线性扫描
+  ok: runs n=32 query(0) == 线性扫描
+  ok: runs n=32 query(10) == 线性扫描
+  ok: runs n=32 query(-1388656893) == 线性扫描
+  ok: runs n=32 query(2078097870) == 线性扫描
+  ok: runs n=32 query(-1151809524) == 线性扫描
+  ok: runs n=33 batch == bisect_left（59 key）
+  ok: runs n=33 query(-2147483648) == 线性扫描
+  ok: runs n=33 query(2147483647) == 线性扫描
+  ok: runs n=33 query(-1000000000) == 线性扫描
+  ok: runs n=33 query(1000000000) == 线性扫描
+  ok: runs n=33 query(0) == 线性扫描
+  ok: runs n=33 query(20) == 线性扫描
+  ok: runs n=33 query(10) == 线性扫描
+  ok: runs n=33 query(0) == 线性扫描
+  ok: runs n=33 query(10) == 线性扫描
+  ok: runs n=33 query(6937110) == 线性扫描
+  ok: runs n=33 query(1263983506) == 线性扫描
+  ok: runs n=33 query(-1839231983) == 线性扫描
+  ok: runs n=63 batch == bisect_left（59 key）
+  ok: runs n=63 query(-2147483648) == 线性扫描
+  ok: runs n=63 query(2147483647) == 线性扫描
+  ok: runs n=63 query(-1000000000) == 线性扫描
+  ok: runs n=63 query(1000000000) == 线性扫描
+  ok: runs n=63 query(0) == 线性扫描
+  ok: runs n=63 query(30) == 线性扫描
+  ok: runs n=63 query(10) == 线性扫描
+  ok: runs n=63 query(0) == 线性扫描
+  ok: runs n=63 query(20) == 线性扫描
+  ok: runs n=63 query(431816993) == 线性扫描
+  ok: runs n=63 query(-1287382814) == 线性扫描
+  ok: runs n=63 query(-1103727586) == 线性扫描
+  ok: runs n=64 batch == bisect_left（59 key）
+  ok: runs n=64 query(-2147483648) == 线性扫描
+  ok: runs n=64 query(2147483647) == 线性扫描
+  ok: runs n=64 query(-1000000000) == 线性扫描
+  ok: runs n=64 query(1000000000) == 线性扫描
+  ok: runs n=64 query(0) == 线性扫描
+  ok: runs n=64 query(30) == 线性扫描
+  ok: runs n=64 query(20) == 线性扫描
+  ok: runs n=64 query(10) == 线性扫描
+  ok: runs n=64 query(30) == 线性扫描
+  ok: runs n=64 query(75704334) == 线性扫描
+  ok: runs n=64 query(1348303753) == 线性扫描
+  ok: runs n=64 query(501914527) == 线性扫描
+  ok: runs n=65 batch == bisect_left（59 key）
+  ok: runs n=65 query(-2147483648) == 线性扫描
+  ok: runs n=65 query(2147483647) == 线性扫描
+  ok: runs n=65 query(-1000000000) == 线性扫描
+  ok: runs n=65 query(1000000000) == 线性扫描
+  ok: runs n=65 query(0) == 线性扫描
+  ok: runs n=65 query(40) == 线性扫描
+  ok: runs n=65 query(20) == 线性扫描
+  ok: runs n=65 query(10) == 线性扫描
+  ok: runs n=65 query(30) == 线性扫描
+  ok: runs n=65 query(-1030000308) == 线性扫描
+  ok: runs n=65 query(1043409976) == 线性扫描
+  ok: runs n=65 query(2078685173) == 线性扫描
+  ok: runs n=127 batch == bisect_left（59 key）
+  ok: runs n=127 query(-2147483648) == 线性扫描
+  ok: runs n=127 query(2147483647) == 线性扫描
+  ok: runs n=127 query(-1000000000) == 线性扫描
+  ok: runs n=127 query(1000000000) == 线性扫描
+  ok: runs n=127 query(0) == 线性扫描
+  ok: runs n=127 query(70) == 线性扫描
+  ok: runs n=127 query(30) == 线性扫描
+  ok: runs n=127 query(10) == 线性扫描
+  ok: runs n=127 query(50) == 线性扫描
+  ok: runs n=127 query(278126846) == 线性扫描
+  ok: runs n=127 query(1583229904) == 线性扫描
+  ok: runs n=127 query(-364830975) == 线性扫描
+  ok: runs n=128 batch == bisect_left（59 key）
+  ok: runs n=128 query(-2147483648) == 线性扫描
+  ok: runs n=128 query(2147483647) == 线性扫描
+  ok: runs n=128 query(-1000000000) == 线性扫描
+  ok: runs n=128 query(1000000000) == 线性扫描
+  ok: runs n=128 query(0) == 线性扫描
+  ok: runs n=128 query(70) == 线性扫描
+  ok: runs n=128 query(40) == 线性扫描
+  ok: runs n=128 query(20) == 线性扫描
+  ok: runs n=128 query(60) == 线性扫描
+  ok: runs n=128 query(1144245593) == 线性扫描
+  ok: runs n=128 query(228574033) == 线性扫描
+  ok: runs n=128 query(879457761) == 线性扫描
+  ok: runs n=129 batch == bisect_left（59 key）
+  ok: runs n=129 query(-2147483648) == 线性扫描
+  ok: runs n=129 query(2147483647) == 线性扫描
+  ok: runs n=129 query(-1000000000) == 线性扫描
+  ok: runs n=129 query(1000000000) == 线性扫描
+  ok: runs n=129 query(0) == 线性扫描
+  ok: runs n=129 query(80) == 线性扫描
+  ok: runs n=129 query(40) == 线性扫描
+  ok: runs n=129 query(20) == 线性扫描
+  ok: runs n=129 query(60) == 线性扫描
+  ok: runs n=129 query(1765237726) == 线性扫描
+  ok: runs n=129 query(637004347) == 线性扫描
+  ok: runs n=129 query(-1242892682) == 线性扫描
+  ok: runs n=257 batch == bisect_left（59 key）
+  ok: runs n=257 query(-2147483648) == 线性扫描
+  ok: runs n=257 query(2147483647) == 线性扫描
+  ok: runs n=257 query(-1000000000) == 线性扫描
+  ok: runs n=257 query(1000000000) == 线性扫描
+  ok: runs n=257 query(0) == 线性扫描
+  ok: runs n=257 query(160) == 线性扫描
+  ok: runs n=257 query(80) == 线性扫描
+  ok: runs n=257 query(40) == 线性扫描
+  ok: runs n=257 query(120) == 线性扫描
+  ok: runs n=257 query(-463018307) == 线性扫描
+  ok: runs n=257 query(1508437434) == 线性扫描
+  ok: runs n=257 query(1514517525) == 线性扫描
+  ok: runs n=1000 batch == bisect_left（59 key）
+  ok: runs n=1000 query(-2147483648) == 线性扫描
+  ok: runs n=1000 query(2147483647) == 线性扫描
+  ok: runs n=1000 query(-1000000000) == 线性扫描
+  ok: runs n=1000 query(1000000000) == 线性扫描
+  ok: runs n=1000 query(0) == 线性扫描
+  ok: runs n=1000 query(620) == 线性扫描
+  ok: runs n=1000 query(310) == 线性扫描
+  ok: runs n=1000 query(150) == 线性扫描
+  ok: runs n=1000 query(460) == 线性扫描
+  ok: runs n=1000 query(1016314199) == 线性扫描
+  ok: runs n=1000 query(1616450338) == 线性扫描
+  ok: runs n=1000 query(277709749) == 线性扫描
+  ok: runs n=2000 batch == bisect_left（59 key）
+  ok: runs n=2000 query(-2147483648) == 线性扫描
+  ok: runs n=2000 query(2147483647) == 线性扫描
+  ok: runs n=2000 query(-1000000000) == 线性扫描
+  ok: runs n=2000 query(1000000000) == 线性扫描
+  ok: runs n=2000 query(0) == 线性扫描
+  ok: runs n=2000 query(1240) == 线性扫描
+  ok: runs n=2000 query(620) == 线性扫描
+  ok: runs n=2000 query(310) == 线性扫描
+  ok: runs n=2000 query(930) == 线性扫描
+  ok: runs n=2000 query(2109022331) == 线性扫描
+  ok: runs n=2000 query(-1126315959) == 线性扫描
+  ok: runs n=2000 query(-1952792964) == 线性扫描
+  ok: runs n=20000 batch == bisect_left（59 key）
+  ok: runs n=20000 query(-2147483648) == 线性扫描
+  ok: runs n=20000 query(2147483647) == 线性扫描
+  ok: runs n=20000 query(-1000000000) == 线性扫描
+  ok: runs n=20000 query(1000000000) == 线性扫描
+  ok: runs n=20000 query(0) == 线性扫描
+  ok: runs n=20000 query(12490) == 线性扫描
+  ok: runs n=20000 query(6250) == 线性扫描
+  ok: runs n=20000 query(3120) == 线性扫描
+  ok: runs n=20000 query(9370) == 线性扫描
+  ok: runs n=20000 query(1860387209) == 线性扫描
+  ok: runs n=20000 query(1305846427) == 线性扫描
+  ok: runs n=20000 query(-1611086542) == 线性扫描
+  ok: extremes n=0 batch == bisect_left（54 key）
+  ok: extremes n=0 query(-2147483648) == 线性扫描
+  ok: extremes n=0 query(2147483647) == 线性扫描
+  ok: extremes n=0 query(-1000000000) == 线性扫描
+  ok: extremes n=0 query(1000000000) == 线性扫描
+  ok: extremes n=0 query(897013186) == 线性扫描
+  ok: extremes n=0 query(1594013094) == 线性扫描
+  ok: extremes n=0 query(-345609462) == 线性扫描
+  ok: extremes n=0 query(317833036) == 线性扫描
+  ok: extremes n=0 query(135687760) == 线性扫描
+  ok: extremes n=0 query(199439743) == 线性扫描
+  ok: extremes n=0 query(348405597) == 线性扫描
+  ok: extremes n=0 query(-265566907) == 线性扫描
+  ok: extremes n=0 空表 -> 0
+  ok: extremes n=1 batch == bisect_left（59 key）
+  ok: extremes n=1 query(-2147483648) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(-1000000000) == 线性扫描
+  ok: extremes n=1 query(1000000000) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(2147483647) == 线性扫描
+  ok: extremes n=1 query(1237115099) == 线性扫描
+  ok: extremes n=1 query(-393251094) == 线性扫描
+  ok: extremes n=1 query(85985270) == 线性扫描
+  ok: extremes n=2 batch == bisect_left（59 key）
+  ok: extremes n=2 query(-2147483648) == 线性扫描
+  ok: extremes n=2 query(2147483647) == 线性扫描
+  ok: extremes n=2 query(-1000000000) == 线性扫描
+  ok: extremes n=2 query(1000000000) == 线性扫描
+  ok: extremes n=2 query(-2147483648) == 线性扫描
+  ok: extremes n=2 query(2147483647) == 线性扫描
+  ok: extremes n=2 query(2147483647) == 线性扫描
+  ok: extremes n=2 query(-2147483648) == 线性扫描
+  ok: extremes n=2 query(2147483647) == 线性扫描
+  ok: extremes n=2 query(-499699923) == 线性扫描
+  ok: extremes n=2 query(949245401) == 线性扫描
+  ok: extremes n=2 query(-1707246637) == 线性扫描
+  ok: extremes n=3 batch == bisect_left（59 key）
+  ok: extremes n=3 query(-2147483648) == 线性扫描
+  ok: extremes n=3 query(2147483647) == 线性扫描
+  ok: extremes n=3 query(-1000000000) == 线性扫描
+  ok: extremes n=3 query(1000000000) == 线性扫描
+  ok: extremes n=3 query(-2147483648) == 线性扫描
+  ok: extremes n=3 query(2147483647) == 线性扫描
+  ok: extremes n=3 query(2147483647) == 线性扫描
+  ok: extremes n=3 query(-2147483648) == 线性扫描
+  ok: extremes n=3 query(2147483647) == 线性扫描
+  ok: extremes n=3 query(-506015435) == 线性扫描
+  ok: extremes n=3 query(-1698897032) == 线性扫描
+  ok: extremes n=3 query(1224507852) == 线性扫描
+  ok: extremes n=31 batch == bisect_left（59 key）
+  ok: extremes n=31 query(-2147483648) == 线性扫描
+  ok: extremes n=31 query(2147483647) == 线性扫描
+  ok: extremes n=31 query(-1000000000) == 线性扫描
+  ok: extremes n=31 query(1000000000) == 线性扫描
+  ok: extremes n=31 query(-2147483648) == 线性扫描
+  ok: extremes n=31 query(2147483647) == 线性扫描
+  ok: extremes n=31 query(2147483647) == 线性扫描
+  ok: extremes n=31 query(-2147483648) == 线性扫描
+  ok: extremes n=31 query(2147483647) == 线性扫描
+  ok: extremes n=31 query(-928347777) == 线性扫描
+  ok: extremes n=31 query(-1149184398) == 线性扫描
+  ok: extremes n=31 query(-1755938956) == 线性扫描
+  ok: extremes n=32 batch == bisect_left（59 key）
+  ok: extremes n=32 query(-2147483648) == 线性扫描
+  ok: extremes n=32 query(2147483647) == 线性扫描
+  ok: extremes n=32 query(-1000000000) == 线性扫描
+  ok: extremes n=32 query(1000000000) == 线性扫描
+  ok: extremes n=32 query(-2147483648) == 线性扫描
+  ok: extremes n=32 query(2147483647) == 线性扫描
+  ok: extremes n=32 query(2147483647) == 线性扫描
+  ok: extremes n=32 query(-2147483648) == 线性扫描
+  ok: extremes n=32 query(2147483647) == 线性扫描
+  ok: extremes n=32 query(-1652112253) == 线性扫描
+  ok: extremes n=32 query(41844062) == 线性扫描
+  ok: extremes n=32 query(1283609192) == 线性扫描
+  ok: extremes n=33 batch == bisect_left（59 key）
+  ok: extremes n=33 query(-2147483648) == 线性扫描
+  ok: extremes n=33 query(2147483647) == 线性扫描
+  ok: extremes n=33 query(-1000000000) == 线性扫描
+  ok: extremes n=33 query(1000000000) == 线性扫描
+  ok: extremes n=33 query(-2147483648) == 线性扫描
+  ok: extremes n=33 query(2147483647) == 线性扫描
+  ok: extremes n=33 query(2147483647) == 线性扫描
+  ok: extremes n=33 query(-2147483648) == 线性扫描
+  ok: extremes n=33 query(2147483647) == 线性扫描
+  ok: extremes n=33 query(1694547831) == 线性扫描
+  ok: extremes n=33 query(-132820749) == 线性扫描
+  ok: extremes n=33 query(-815623704) == 线性扫描
+  ok: extremes n=63 batch == bisect_left（59 key）
+  ok: extremes n=63 query(-2147483648) == 线性扫描
+  ok: extremes n=63 query(2147483647) == 线性扫描
+  ok: extremes n=63 query(-1000000000) == 线性扫描
+  ok: extremes n=63 query(1000000000) == 线性扫描
+  ok: extremes n=63 query(-2147483648) == 线性扫描
+  ok: extremes n=63 query(2147483647) == 线性扫描
+  ok: extremes n=63 query(2147483647) == 线性扫描
+  ok: extremes n=63 query(-2147483648) == 线性扫描
+  ok: extremes n=63 query(2147483647) == 线性扫描
+  ok: extremes n=63 query(-1526180423) == 线性扫描
+  ok: extremes n=63 query(-1561899189) == 线性扫描
+  ok: extremes n=63 query(1956996269) == 线性扫描
+  ok: extremes n=64 batch == bisect_left（59 key）
+  ok: extremes n=64 query(-2147483648) == 线性扫描
+  ok: extremes n=64 query(2147483647) == 线性扫描
+  ok: extremes n=64 query(-1000000000) == 线性扫描
+  ok: extremes n=64 query(1000000000) == 线性扫描
+  ok: extremes n=64 query(-2147483648) == 线性扫描
+  ok: extremes n=64 query(2147483647) == 线性扫描
+  ok: extremes n=64 query(2147483647) == 线性扫描
+  ok: extremes n=64 query(-2147483648) == 线性扫描
+  ok: extremes n=64 query(2147483647) == 线性扫描
+  ok: extremes n=64 query(-925015396) == 线性扫描
+  ok: extremes n=64 query(-1078505758) == 线性扫描
+  ok: extremes n=64 query(-1714354465) == 线性扫描
+  ok: extremes n=65 batch == bisect_left（59 key）
+  ok: extremes n=65 query(-2147483648) == 线性扫描
+  ok: extremes n=65 query(2147483647) == 线性扫描
+  ok: extremes n=65 query(-1000000000) == 线性扫描
+  ok: extremes n=65 query(1000000000) == 线性扫描
+  ok: extremes n=65 query(-2147483648) == 线性扫描
+  ok: extremes n=65 query(2147483647) == 线性扫描
+  ok: extremes n=65 query(2147483647) == 线性扫描
+  ok: extremes n=65 query(-2147483648) == 线性扫描
+  ok: extremes n=65 query(2147483647) == 线性扫描
+  ok: extremes n=65 query(-609860041) == 线性扫描
+  ok: extremes n=65 query(717136371) == 线性扫描
+  ok: extremes n=65 query(-977590665) == 线性扫描
+  ok: extremes n=127 batch == bisect_left（59 key）
+  ok: extremes n=127 query(-2147483648) == 线性扫描
+  ok: extremes n=127 query(2147483647) == 线性扫描
+  ok: extremes n=127 query(-1000000000) == 线性扫描
+  ok: extremes n=127 query(1000000000) == 线性扫描
+  ok: extremes n=127 query(-2147483648) == 线性扫描
+  ok: extremes n=127 query(2147483647) == 线性扫描
+  ok: extremes n=127 query(2147483647) == 线性扫描
+  ok: extremes n=127 query(-2147483648) == 线性扫描
+  ok: extremes n=127 query(2147483647) == 线性扫描
+  ok: extremes n=127 query(-1776303585) == 线性扫描
+  ok: extremes n=127 query(1592322118) == 线性扫描
+  ok: extremes n=127 query(879654527) == 线性扫描
+  ok: extremes n=128 batch == bisect_left（59 key）
+  ok: extremes n=128 query(-2147483648) == 线性扫描
+  ok: extremes n=128 query(2147483647) == 线性扫描
+  ok: extremes n=128 query(-1000000000) == 线性扫描
+  ok: extremes n=128 query(1000000000) == 线性扫描
+  ok: extremes n=128 query(-2147483648) == 线性扫描
+  ok: extremes n=128 query(2147483647) == 线性扫描
+  ok: extremes n=128 query(2147483647) == 线性扫描
+  ok: extremes n=128 query(-2147483648) == 线性扫描
+  ok: extremes n=128 query(2147483647) == 线性扫描
+  ok: extremes n=128 query(1941616037) == 线性扫描
+  ok: extremes n=128 query(-1020018586) == 线性扫描
+  ok: extremes n=128 query(1110218467) == 线性扫描
+  ok: extremes n=129 batch == bisect_left（59 key）
+  ok: extremes n=129 query(-2147483648) == 线性扫描
+  ok: extremes n=129 query(2147483647) == 线性扫描
+  ok: extremes n=129 query(-1000000000) == 线性扫描
+  ok: extremes n=129 query(1000000000) == 线性扫描
+  ok: extremes n=129 query(-2147483648) == 线性扫描
+  ok: extremes n=129 query(2147483647) == 线性扫描
+  ok: extremes n=129 query(2147483647) == 线性扫描
+  ok: extremes n=129 query(-2147483648) == 线性扫描
+  ok: extremes n=129 query(2147483647) == 线性扫描
+  ok: extremes n=129 query(486544028) == 线性扫描
+  ok: extremes n=129 query(-293255066) == 线性扫描
+  ok: extremes n=129 query(-1449635428) == 线性扫描
+  ok: extremes n=257 batch == bisect_left（59 key）
+  ok: extremes n=257 query(-2147483648) == 线性扫描
+  ok: extremes n=257 query(2147483647) == 线性扫描
+  ok: extremes n=257 query(-1000000000) == 线性扫描
+  ok: extremes n=257 query(1000000000) == 线性扫描
+  ok: extremes n=257 query(-2147483648) == 线性扫描
+  ok: extremes n=257 query(2147483647) == 线性扫描
+  ok: extremes n=257 query(2147483647) == 线性扫描
+  ok: extremes n=257 query(-2147483648) == 线性扫描
+  ok: extremes n=257 query(2147483647) == 线性扫描
+  ok: extremes n=257 query(-1338793499) == 线性扫描
+  ok: extremes n=257 query(-1406166828) == 线性扫描
+  ok: extremes n=257 query(1840493734) == 线性扫描
+  ok: extremes n=1000 batch == bisect_left（59 key）
+  ok: extremes n=1000 query(-2147483648) == 线性扫描
+  ok: extremes n=1000 query(2147483647) == 线性扫描
+  ok: extremes n=1000 query(-1000000000) == 线性扫描
+  ok: extremes n=1000 query(1000000000) == 线性扫描
+  ok: extremes n=1000 query(-2147483648) == 线性扫描
+  ok: extremes n=1000 query(2147483647) == 线性扫描
+  ok: extremes n=1000 query(2147483647) == 线性扫描
+  ok: extremes n=1000 query(-2147483648) == 线性扫描
+  ok: extremes n=1000 query(2147483647) == 线性扫描
+  ok: extremes n=1000 query(831390782) == 线性扫描
+  ok: extremes n=1000 query(917524609) == 线性扫描
+  ok: extremes n=1000 query(76531083) == 线性扫描
+  ok: extremes n=2000 batch == bisect_left（59 key）
+  ok: extremes n=2000 query(-2147483648) == 线性扫描
+  ok: extremes n=2000 query(2147483647) == 线性扫描
+  ok: extremes n=2000 query(-1000000000) == 线性扫描
+  ok: extremes n=2000 query(1000000000) == 线性扫描
+  ok: extremes n=2000 query(-2147483648) == 线性扫描
+  ok: extremes n=2000 query(2147483647) == 线性扫描
+  ok: extremes n=2000 query(2147483647) == 线性扫描
+  ok: extremes n=2000 query(-2147483648) == 线性扫描
+  ok: extremes n=2000 query(2147483647) == 线性扫描
+  ok: extremes n=2000 query(-485507394) == 线性扫描
+  ok: extremes n=2000 query(1650049935) == 线性扫描
+  ok: extremes n=2000 query(-1892316828) == 线性扫描
+  ok: extremes n=20000 batch == bisect_left（59 key）
+  ok: extremes n=20000 query(-2147483648) == 线性扫描
+  ok: extremes n=20000 query(2147483647) == 线性扫描
+  ok: extremes n=20000 query(-1000000000) == 线性扫描
+  ok: extremes n=20000 query(1000000000) == 线性扫描
+  ok: extremes n=20000 query(-2147483648) == 线性扫描
+  ok: extremes n=20000 query(2147483647) == 线性扫描
+  ok: extremes n=20000 query(2147483647) == 线性扫描
+  ok: extremes n=20000 query(-2147483648) == 线性扫描
+  ok: extremes n=20000 query(2147483647) == 线性扫描
+  ok: extremes n=20000 query(-1756544031) == 线性扫描
+  ok: extremes n=20000 query(130178194) == 线性扫描
+  ok: extremes n=20000 query(-769122253) == 线性扫描
+  共跑完 136 个 分布×规模 组合
+[1b] int32 键域边界（API 的 key 为 C int；INT_MIN/INT_MAX 本身必须正确）
+  ok: 仅 INT_MAX 查 INT_MAX
+  ok: 仅 INT_MAX 查 INT_MIN
+  ok: 仅 INT_MAX 边界批量
+  ok: 仅 INT_MIN 查 INT_MAX
+  ok: 仅 INT_MIN 查 INT_MIN
+  ok: 仅 INT_MIN 边界批量
+  ok: 两端 查 INT_MAX
+  ok: 两端 查 INT_MIN
+  ok: 两端 边界批量
+[2] 重复值语义：mod37(2000) 每个值恰好两次，落点必须是第一次
+  ok: 1000 个重复值落点全对（错误 0）
+  ok: 关键边界批结果 [0, 2, 1998, 2000, 0]
+[3] 分步 load/query/results 与封送计数
+  ok: load 返回批长度
+  ok: 一次 load = 一次批量入封送
+  ok: query_batch 不产出 Python 结果
+  ok: 一次 results = 一次批量出封送
+  ok: 分步结果正确
+  ok: 第二批正确
+  ok: 封送阶段计数累计为 2
+[4] 原生 array 输入与零拷贝 batch_buffers
+  ok: batch_buffers 写回并返回同一 out 缓冲
+  ok: array 零拷贝结果正确
+  ok: out 长度不足抛出 ValueError
+[5] 缓冲跨批复用、容量只扩不缩
+  ok: 首批后 key 缓冲容量预留到 2000
+  ok: 同规模 50 批后 key 缓冲容量不变
+  ok: 小批不缩容
+  ok: 更大批触发一次扩容
+[6] 旧逐条基线路径仍可用且语义正确
+  ok: baseline_query_all = [0, 0, 1, 2, 4, 5]
+  ok: old_lower_bound_once(6) -> 3
+[7] 模块级便捷函数与上下文管理
+  ok: batch_lower_bound 正确
+  ok: with 语法可用
+
+test_lb_py 全部通过。
+python3 -I tests/marshal_check_lb.py
+[旧] 1000 次逐条查询 -> C 入口 1000 次（= 查询数），每次另重转 2000 个表元素
+[新] 10000 key 整批 -> C 批量入口 1 次；批量封送阶段 in=1 out=1；结果与 bisect 全一致
+[新] 分步：load（封送①，0 次 C 查询）-> query_batch（1 次 C）-> results（封送②）
+
+封送次数随规模的关系（每批都是 1 次 C 调用 + 2 段批量封送）：
+  n=     2000 m=10000 -> C调用=1 封送 in/out=1/1 正确=True
+  n=    20000 m=10000 -> C调用=1 封送 in/out=1/1 正确=True
+  n=   100000 m= 1000 -> C调用=1 封送 in/out=1/1 正确=True
+  n=  1000000 m= 1000 -> C调用=1 封送 in/out=1/1 正确=True
+
+marshal_check_lb 全部通过：旧路径 1 万次查询 1 万次封送；新路径整批恒为 1 次 C 调用 + 2 次批量封送。
+python3 -I tests/test_lb_server.py
+  单查：key=50 -> 50；key=1000 -> 100(末尾)；key=-1 -> 0
+  整批 5 key：[0, 10, 99, 100, 0]，摊薄 40296.40 ns/query，落库 5 行
+  基准表 8 行；stats：at_end=2，直方图=[4, 0, 0, 0, 1, 0, 0, 0, 0, 3]
+  GET /health -> {'status': 'ok', 'table_n': 100, 'table_name': 'range_0_99'}
+  GET /api/table -> n=100
+  GET / -> 前端页面 12827 字节，含标题 ✓
+  GET /api/queries?limit=3 -> 最近 key=[-5, 100, 99]
+  GET /api/stats -> queries=8 at_end=2
+  POST /api/query {key:42} -> position=42，落库 id=9
+  POST /api/batch [1,2,3] -> [1, 2, 3]，batch_no=2
+  异常输入/未知路由 -> 400/400/400/404 ✓
+  最终聚合 queries=12（8 种子 + 1 单查 + 3 批查）
+
+test_lb_server 全部通过。数据库： /tmp/lbdb_k3l_yc83/lb_query.db

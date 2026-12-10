@@ -1,0 +1,32 @@
+TSC 标定: 0.2895 ns/tick
+n=      2000 | 正确性 OK | 目录      0.1 KiB | 表副本      0.0 MiB
+           批量吞吐 index : med=  19.54 ns/q  min=  18.60 ns/q
+           批量吞吐 plain : med=  45.63 ns/q  min=  44.30 ns/q
+           单查延迟 index : min=  11.0  p10=  22.0  med=   22.0 ns
+           单查延迟 plain : min=  22.0  p10=  44.0  med=   55.0 ns
+n=     10000 | 正确性 OK | 目录      0.6 KiB | 表副本      0.0 MiB
+           批量吞吐 index : med=  24.05 ns/q  min=  23.21 ns/q
+           批量吞吐 plain : med=  54.20 ns/q  min=  53.67 ns/q
+           单查延迟 index : min=  11.0  p10=  22.0  med=   33.0 ns
+           单查延迟 plain : min=  22.0  p10=  44.0  med=   66.0 ns
+n=    100000 | 正确性 OK | 目录      6.2 KiB | 表副本      0.4 MiB
+           批量吞吐 index : med=  40.30 ns/q  min=  35.85 ns/q
+           批量吞吐 plain : med=  76.23 ns/q  min=  72.17 ns/q
+           单查延迟 index : min=  22.0  p10=  33.0  med=   44.0 ns
+           单查延迟 plain : min=  33.0  p10=  66.0  med=   77.0 ns
+n=   1000000 | 正确性 OK | 目录     61.5 KiB | 表副本      3.8 MiB
+           批量吞吐 index : med=  53.11 ns/q  min=  48.14 ns/q
+           批量吞吐 plain : med= 120.97 ns/q  min= 113.04 ns/q
+           单查延迟 index : min=  33.0  p10=  55.0  med=  154.0 ns
+           单查延迟 plain : min=  44.0  p10=  88.0  med=  132.0 ns
+n=  10000000 | 正确性 OK | 目录    615.1 KiB | 表副本     38.1 MiB
+           批量吞吐 index : med=  77.33 ns/q  min=  72.52 ns/q
+           批量吞吐 plain : med= 304.96 ns/q  min= 224.88 ns/q
+           单查延迟 index : min=  44.0  p10= 176.0  med=  209.0 ns
+           单查延迟 plain : min=  77.0  p10= 231.0  med=  418.0 ns
+n= 100000000 | 正确性 OK | 目录   6151.2 KiB | 表副本    381.5 MiB
+           批量吞吐 index : med= 110.34 ns/q  min=  95.81 ns/q
+           批量吞吐 plain : med= 621.13 ns/q  min= 465.13 ns/q
+           单查延迟 index : min=  77.0  p10= 330.0  med=  550.0 ns
+           单查延迟 plain : min=  99.0  p10= 561.0  med=  913.0 ns
+lb_kernel_bench 完成

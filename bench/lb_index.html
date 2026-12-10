@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下界索引 · 每次查到哪</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #1a2028; --line: #2a3340;
+    --text: #e6e9ed; --muted: #8b98a8; --accent: #4c9aff; --good: #36b37e;
+    --warn: #ffab00; --bad: #ff7452; --marker: #ff5d73;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 20px; }
+  code { background: #11161d; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .card .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; }
+  .query-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=number] { background: #11161d; border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 9px 12px; font-size: 14px; width: 220px; }
+  input[type=number]:focus { outline: none; border-color: var(--accent); }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 9px 16px; cursor: pointer; font-size: 13px; }
+  button.ghost { background: #222c38; border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .result { margin-top: 12px; font-size: 14px; min-height: 22px; }
+  .result .pos { color: var(--accent); font-weight: 700; font-size: 16px; }
+  .badge { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; margin-left: 8px; }
+  .badge.end { background: rgba(255,116,82,.15); color: var(--bad); }
+  .badge.ok { background: rgba(54,179,126,.15); color: var(--good); }
+  .strip-wrap { position: relative; margin-top: 10px; }
+  canvas#strip { width: 100%; height: 64px; display: block; border-radius: 6px; background: #11161d; border: 1px solid var(--line); }
+  .strip-legend { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .hist { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin-top: 8px; }
+  .hist .b { flex: 1; background: #2c4a73; border-radius: 3px 3px 0 0; min-height: 2px; position: relative; }
+  .hist .b:hover { background: var(--accent); }
+  .hist-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #151b23; }
+  tr:last-child td { border-bottom: none; }
+  .pbar { height: 6px; border-radius: 3px; background: #222c38; min-width: 120px; position: relative; overflow: hidden; }
+  .pbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
+  .pbar.end > i { background: var(--bad); }
+  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--bad); }
+  .ok-text { color: var(--good); }
+  .wrap-table { max-height: 420px; overflow-y: auto; }
+</style>
+</head>
+<body>
+  <h1>下界索引服务 · 每次查到哪</h1>
+  <div class="sub">服务端在有序基准表上走 <code>lower_bound</code> 索引路径；每次查询的落点写入 sqlite 基准表 <code>lb_query_log</code>，本页经 <code>/api/*</code> 查看。</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">累计查询</div><div class="v" id="s-queries">–</div></div>
+    <div class="card"><div class="k">基准表长度 n</div><div class="v" id="s-n">–</div></div>
+    <div class="card"><div class="k">平均调用延迟</div><div class="v" id="s-avgns">– <small>ns</small></div></div>
+    <div class="card"><div class="k">落在末尾 (pos=n)</div><div class="v" id="s-end" style="color:var(--bad)">–</div></div>
+    <div class="card"><div class="k">批次数</div><div class="v" id="s-batches">–</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>实时查询</h2>
+    <div class="query-row">
+      <input id="key" type="number" placeholder="输入要查找的值 key（int32）" value="500">
+      <button onclick="doQuery()">查询并落库</button>
+      <button class="ghost" id="batchBtn" onclick="doBatch10k()">压入 10000 次整批查询（两次封送）</button>
+      <span class="muted" id="batchInfo"></span>
+    </div>
+    <div class="result" id="queryResult">输入一个 key，服务端返回第一个 <code>a[i] ≥ key</code> 的位置；key 大于所有元素时返回末尾 n。</div>
+    <div class="strip-wrap">
+      <canvas id="strip"></canvas>
+      <div class="strip-legend"><span>表首 a[0]（值最小）</span><span>色带=基准表取值；竖线=最近查询落点（越新越亮，红标=刚查询）</span><span>表尾 a[n-1]</span></div>
+    </div>
+    <h2 style="margin-top:16px">落点分布（10 个等宽桶）</h2>
+    <div class="hist" id="hist"></div>
+    <div class="hist-labels"><span>0</span><span>n/2</span><span>n（末尾）</span></div>
+  </div>
+
+  <div class="panel">
+    <div class="head-row">
+      <h2 style="margin:0">最近查询记录（基准表 lb_query_log）</h2>
+      <button class="ghost" onclick="loadAll()">刷新</button>
+    </div>
+    <div class="wrap-table">
+      <table>
+        <thead><tr>
+          <th>#</th><th>key</th><th>落点 position</th><th>位置占比</th><th>延迟</th><th>路径</th><th>时间</th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="7" class="muted" style="text-align:center">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+let TABLE = null;
+let LAST_POS = null;
+
+async function getJSON(path, opts) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || (path + " -> " + r.status));
+  return data;
+}
+function fmtTime(ts) {
+  const d = new Date(ts * 1000);
+  return d.toLocaleTimeString("zh-CN", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+}
+function nsFmt(x) {
+  if (x == null) return "–";
+  if (x >= 1e6) return (x / 1e6).toFixed(3) + " ms";
+  if (x >= 1e3) return (x / 1e3).toFixed(2) + " µs";
+  return x.toFixed(0) + " ns";
+}
+
+async function loadTable() {
+  if (TABLE) return;
+  try { TABLE = await getJSON("/api/table"); drawStrip([]); }
+  catch (e) { /* 表格画不出来不阻塞列表 */ }
+}
+
+function drawStrip(markers) {
+  const cv = document.getElementById("strip");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!TABLE) return;
+  const vals = TABLE.values, n = vals.length;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi === lo) hi = lo + 1;
+  const colW = W / n;
+  for (let i = 0; i < n; i++) {
+    const t = (vals[i] - lo) / (hi - lo);
+    // 深蓝 -> 青 -> 亮蓝 的值色带
+    const r = Math.round(20 + 40 * t), g = Math.round(60 + 120 * t), b = Math.round(110 + 145 * t);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(Math.floor(i * colW), 0, Math.ceil(colW) + 1, H);
+  }
+  // 最近落点竖线
+  markers.forEach((m, idx) => {
+    const x = (m.position / n) * W;
+    const fresh = idx === markers.length - 1;
+    ctx.strokeStyle = fresh ? "#ff5d73" : `rgba(255,171,0,${0.25 + 0.5 * idx / Math.max(1, markers.length)})`;
+    ctx.lineWidth = fresh ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    if (fresh) {
+      ctx.fillStyle = "#ff5d73";
+      ctx.beginPath(); ctx.arc(x, 6, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+}
+
+function drawHist(buckets) {
+  const el = document.getElementById("hist");
+  const max = Math.max(1, ...buckets);
+  el.innerHTML = buckets.map((b, i) =>
+    `<div class="b" title="桶 ${i}: ${b} 次" style="height:${(b / max * 100).toFixed(1)}%"></div>`).join("");
+}
+
+async function loadStats() {
+  const s = await getJSON("/api/stats");
+  document.getElementById("s-queries").textContent = (s.queries || 0).toLocaleString();
+  document.getElementById("s-n").textContent = (s.table_n || 0).toLocaleString();
+  document.getElementById("s-avgns").innerHTML = (s.avg_ns != null ? s.avg_ns.toFixed(0) : "–") + ' <small>ns</small>';
+  document.getElementById("s-end").textContent = (s.at_end || 0).toLocaleString();
+  document.getElementById("s-batches").textContent = (s.batches || 0).toLocaleString();
+  drawHist(s.position_hist || []);
+  return s;
+}
+
+async function loadQueries() {
+  const q = await getJSON("/api/queries?limit=80");
+  const rows = q.queries || [];
+  const n = (rows[0] && rows[0].table_n) || (TABLE ? TABLE.n : 1);
+  const tb = document.getElementById("rows");
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center">暂无查询，先在上方发起一次</td></tr>';
+    drawStrip([]);
+    return;
+  }
+  tb.innerHTML = rows.map(r => {
+    const pct = n ? (r.position / n * 100) : 0;
+    const end = r.position === r.table_n;
+    return `<tr>
+      <td>#${r.id}</td>
+      <td>${r.key}</td>
+      <td><b style="color:${end ? 'var(--bad)' : 'var(--accent)'}">${r.position}</b>${end ? ' <span class="badge end">末尾</span>' : ''}</td>
+      <td><div class="pbar ${end ? 'end' : ''}"><i style="width:${pct.toFixed(2)}%"></i></div><span class="muted" style="font-size:11px">${pct.toFixed(1)}%</span></td>
+      <td>${nsFmt(r.latency_ns)}</td>
+      <td>${r.path}</td>
+      <td class="muted">${fmtTime(r.created_at)}</td>
+    </tr>`;
+  }).join("");
+  // 条带标记：接口返回倒序，反转为时间正序后取最近 60 个
+  const markers = rows.slice(0, 60).reverse().map(r => ({ position: r.position }));
+  drawStrip(markers);
+  if (LAST_POS != null) { /* 手动查询后的红标由下一次 load 自然带上 */ }
+}
+
+async function loadAll() {
+  try {
+    await loadTable();
+    await Promise.all([loadStats(), loadQueries()]);
+  } catch (e) {
+    document.getElementById("rows").innerHTML =
+      `<tr><td colspan="7" class="err" style="text-align:center">加载失败：${e.message}（确认服务已启动）</td></tr>`;
+  }
+}
+
+async function doQuery() {
+  const input = document.getElementById("key");
+  const key = Number(input.value);
+  const box = document.getElementById("queryResult");
+  if (!Number.isInteger(key) || key < -2147483648 || key > 2147483647) {
+    box.innerHTML = '<span class="err">请输入 int32 范围内的整数</span>';
+    return;
+  }
+  box.textContent = "查询中…";
+  try {
+    const r = await getJSON("/api/query", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key })
+    });
+    LAST_POS = r.position;
+    box.innerHTML = `key = <code>${r.key}</code> → 第一个不小于它的位置是
+      <span class="pos">${r.position}</span> / ${r.n}
+      （占比 ${(r.position / r.n * 100).toFixed(2)}%）
+      ${r.at_end ? '<span class="badge end">key 大于所有元素，返回末尾 n</span>'
+                 : '<span class="badge ok">命中索引路径</span>'}
+      <span class="muted">调用耗时 ${nsFmt(r.latency_ns)}，已落库 #${r.id}</span>`;
+    await loadAll();
+  } catch (e) {
+    box.innerHTML = `<span class="err">查询失败：${e.message}</span>`;
+  }
+}
+
+async function doBatch10k() {
+  const btn = document.getElementById("batchBtn");
+  const info = document.getElementById("batchInfo");
+  btn.disabled = true; info.textContent = "正在生成并发送 10000 个 key…";
+  try {
+    const keys = [];
+    let s = 20261211;
+    const rnd = () => { s = (s * 1103515245 + 12345) >>> 0; return s; };
+    for (let i = 0; i < 10000; i++) {
+      const x = rnd() % 1000;
+      keys.push(i < 5 ? [-1000000000, 1000000000, 0, 999, 1000][i] : (rnd() % 1010) - 5);
+    }
+    const t0 = performance.now();
+    const r = await getJSON("/api/batch", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keys })
+    });
+    const wall = performance.now() - t0;
+    info.innerHTML = `批次 #${r.batch_no} 完成：服务端 C 批查 ${nsFmt(r.total_ns)}` +
+      `（${r.ns_per_query.toFixed(1)} ns/query），含 HTTP 往返 ${wall.toFixed(1)} ms，` +
+      `已落库 ${r.rows_logged} 行`;
+    await loadAll();
+  } catch (e) {
+    info.innerHTML = `<span class="err">批查询失败：${e.message}</span>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("key").addEventListener("keydown", e => { if (e.key === "Enter") doQuery(); });
+window.addEventListener("resize", () => loadTable().then(loadQueries));
+loadAll();
+setInterval(loadAll, 3000);
+</script>
+</body>
+</html>

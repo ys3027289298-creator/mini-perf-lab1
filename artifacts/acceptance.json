@@ -1,0 +1,106 @@
+{
+  "checks": [
+    {
+      "name": "10k 批结果 == bisect_left",
+      "pass": true,
+      "detail": "m=10000，不一致 0 处"
+    },
+    {
+      "name": "抽样 600 key 与纯 Python 逐个比较一致",
+      "pass": true,
+      "detail": "600×2000 次比较，不一致 0 处"
+    },
+    {
+      "name": "bisect 参考与逐个比较一致",
+      "pass": true,
+      "detail": "不一致 0 处"
+    },
+    {
+      "name": "key 大于所有元素 -> 返回末尾 n=2000",
+      "pass": true,
+      "detail": "越界 key 的位置集合=[2000]；单查 2_000_000 -> 2000"
+    },
+    {
+      "name": "key 小于所有元素 -> 返回 0",
+      "pass": true,
+      "detail": "query(-2e6) = 0"
+    },
+    {
+      "name": "重复值取第一个 >= key（每值两次）",
+      "pass": true,
+      "detail": "1000 个值逐个单查，错误 0 个；query(500)=1000（期望 1000）"
+    },
+    {
+      "name": "10k 批只进入 C 批量入口 1 次",
+      "pass": true,
+      "detail": "C 入口计数=1"
+    },
+    {
+      "name": "每批数据批量封送恒为 2 段（入 1 / 出 1）",
+      "pass": true,
+      "detail": "本次 batch 后累计 in=1 out=1（两个计数各在 load/results 时 +1）"
+    },
+    {
+      "name": "探针下结果仍正确",
+      "pass": true,
+      "detail": "m=10000"
+    },
+    {
+      "name": "封送次数与 n/m 无关（恒 1 次 C 调用 + 2 段批量封送）",
+      "pass": true,
+      "detail": "n=2000 m=1000 C调用=1 封送=1/1 正确=True；n=20000 m=10000 C调用=1 封送=1/1 正确=True；n=100000 m=2000 C调用=1 封送=1/1 正确=True"
+    },
+    {
+      "name": "端到端摊薄 <= 50 ns/query（中位数口径）",
+      "pass": true,
+      "detail": "median=22.27 ns/q，min=21.20 ns/q（整批 median=222.7 µs）"
+    },
+    {
+      "name": "端到端最佳轮 <= 50 ns/query",
+      "pass": true,
+      "detail": "min=21.20 ns/q"
+    },
+    {
+      "name": "加速比 >= 150×（同机、同 10k key、同语义）",
+      "pass": true,
+      "detail": "按中位新批 = 5150×；按最佳新批 = 5410×"
+    },
+    {
+      "name": "n=1M 批量位置与 C 逐个比较抽查一致（300 key）",
+      "pass": true,
+      "detail": "不一致 0 处"
+    },
+    {
+      "name": "n=1M 单查摊薄 <= 50 ns/query（最佳轮）",
+      "pass": true,
+      "detail": "best=47.69 ns/q，median=52.16 ns/q（最佳整批 4.77 ms）"
+    }
+  ],
+  "metrics": {
+    "batch_10k_n2k": {
+      "total_min_us": 211.997,
+      "total_median_us": 222.712,
+      "ns_per_query_min": 21.1997,
+      "ns_per_query_median": 22.2712
+    },
+    "staged_array_10k_n2k": {
+      "ns_per_query_min": 11.3313,
+      "ns_per_query_median": 11.8132
+    },
+    "speedup": {
+      "baseline_10k_best_ms": 1146.920046,
+      "baseline_per_call_us": 114.6920046,
+      "new_batch_median_us": 222.712,
+      "speedup_vs_median": 5149.790069686411,
+      "speedup_vs_best": 5410.07677467134
+    },
+    "kernel_n1m": {
+      "rounds": 81,
+      "m_keys": 100000,
+      "ns_per_query_min": 47.69483,
+      "ns_per_query_median": 52.15602,
+      "total_min_ms": 4.769483,
+      "total_median_ms": 5.215602
+    }
+  }
+}
