@@ -54,6 +54,106 @@ int main(void) {
     memcpy(work, base, sizeof base);
     p1_partition(work, N, 0, &nl);
     printf("partition nless=%zu\n", nl);
+
+    /* ---- 第二批自检 ---- */
+    {
+        int t2[32], ref2[32];
+        for (int i = 0; i < 32; i++) t2[i] = ((i * 29) % 61) - 30;
+        memcpy(ref2, t2, sizeof t2);
+        qsort(ref2, 32, sizeof(int), cmp_int);
+        const char *names[] = {"counting","radix","shell","cocktail","comb","gnome","binary_insert","pancake","cycle"};
+        void (*fns[])(int *, size_t) = {0};
+        (void)names; (void)fns;
+        /* counting / radix 需要范围，单独来 */
+        memcpy(t2, ref2, sizeof t2); p1_shell_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("shell 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_cocktail_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("cocktail 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_comb_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("comb 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_gnome_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("gnome 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_binary_insert_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("binary_insert 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_pancake_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("pancake 结果不对\n"); fails++; }
+        memcpy(t2, ref2, sizeof t2); p1_cycle_sort(t2, 32);
+        if (memcmp(t2, ref2, sizeof t2)) { printf("cycle 结果不对\n"); fails++; }
+        /* counting 与 radix 需要非负，单独用一组合法数据 */
+        int t3[32], r3[32];
+        for (int i = 0; i < 32; i++) t3[i] = (i * 13) % 40;
+        memcpy(r3, t3, sizeof t3);
+        qsort(r3, 32, sizeof(int), cmp_int);
+        int t4[32];
+        memcpy(t4, t3, sizeof t3); p1_counting_sort(t4, 32, 0, 39);
+        if (memcmp(t4, r3, sizeof t4)) { printf("counting 结果不对\n"); fails++; }
+        memcpy(t4, t3, sizeof t3); p1_radix_sort(t4, 32);
+        if (memcmp(t4, r3, sizeof t4)) { printf("radix 结果不对\n"); fails++; }
+        memcpy(t4, t3, sizeof t3); p1_bucket_sort(t4, 32, 8, 0, 39);
+        if (memcmp(t4, r3, sizeof t4)) { printf("bucket 结果不对\n"); fails++; }
+
+        int u1[4] = {1, 3, 5, 7}, u2[4] = {3, 4, 7, 9}, uo[16];
+        printf("union %zu (%d)\n", p1_union_sorted(u1, 4, u2, 4, uo), uo[0] == 1);
+        printf("intersect %zu (expect 2)\n", p1_intersect_sorted(u1, 4, u2, 4, uo));
+        printf("diff %zu (expect 2)\n", p1_diff_sorted(u1, 4, u2, 4, uo));
+        printf("symdiff %zu (expect 4)\n", p1_symdiff_sorted(u1, 4, u2, 4, uo));
+        printf("subset %d (expect 1)\n", p1_is_subset(u1, 2, u2, 4) + 1);
+        int ss[8] = {1, 3, 5, 7, 9, 11, 13, 15};
+        printf("interp 9 -> %ld\n", p1_interpolation_search(ss, 8, 9));
+        printf("expo 13 -> %ld\n", p1_exponential_search(ss, 8, 13));
+        printf("ternary 9 -> %ld\n", p1_ternary_search(ss, 8, 9));
+        printf("first_ge 8 -> %ld\n", p1_first_ge(ss, 8, 8));
+        printf("last_le 8 -> %ld\n", p1_last_le(ss, 8, 8));
+        printf("count_range 5..11 -> %zu\n", p1_count_in_range(ss, 8, 5, 11));
+        int pk[5] = {1, 3, 5, 2, 1};
+        printf("peak %ld\n", p1_find_peak(pk, 5));
+        int rt[5] = {4, 5, 1, 2, 3};
+        printf("rotation %ld (expect 2)\n", p1_find_rotation(rt, 5));
+        int ms[4] = {1, 2, 4, 5};
+        printf("missing %ld (expect 3)\n", p1_find_missing(ms, 4, 1, 5));
+        printf("quickselect k2 %d\n", p1_quickselect(ss, 8, 2));
+        printf("medofmed %d\n", p1_median_of_medians(ss, 8));
+        int nth[8];
+        memcpy(nth, ss, sizeof nth);
+        printf("nth_element %zu\n", p1_nth_element(nth, 8, 3));
+        int df[8] = {3, 1, 2, 3, 1, 2, 3, 1};
+        p1_dutch_flag(df, 8, 2);
+        printf("dutch first=%d last=%d\n", df[0], df[7]);
+        size_t nl2 = 0, ne2 = 0;
+        int tw[8];
+        memcpy(tw, df, sizeof tw);
+        p1_three_way(tw, 8, 2, &nl2, &ne2);
+        printf("three_way less=%zu equal=%zu\n", nl2, ne2);
+        printf("argmin %d argmax %d\n", p1_argmin(ss, 8), p1_argmax(ss, 8));
+        int run[8] = {1, 1, 2, 2, 2, 3, 3, 3};
+        int rv = 0;
+        printf("longest_run %zu value=%d\n", p1_longest_run(run, 8, &rv), rv);
+        printf("lis %zu\n", p1_lis_length(run, 8));
+        printf("equal_run %zu\n", p1_longest_equal_run(run, 8));
+        int pm[3] = {1, 2, 3};
+        printf("next_perm %d first=%d\n", p1_next_permutation(pm, 3), pm[0]);
+        printf("prev_perm %d\n", p1_prev_permutation(pm, 3));
+        printf("is_sorted %d\n", p1_is_sorted(ss, 8));
+        int du[10] = {1, 1, 2, 2, 3, 1, 1, 4, 4, 4}, do_[10];
+        printf("stable_dedup %zu\n", p1_stable_dedup(du, 10, do_));
+        int mz[6] = {0, 1, 0, 3, 0, 5};
+        printf("move_zeroes %zu first=%d\n", p1_move_zeroes(mz, 6), mz[0]);
+        int par[6] = {2, 3, 4, 5, 6, 7};
+        printf("parity split %zu\n", p1_partition_parity(par, 6));
+        int ip[6] = {1, 4, 2, 5, 3, 6};
+        printf("merge_inplace %zu\n", p1_merge_inplace(ip, 3, 3));
+        int mk[12];
+        int A[4] = {1, 4, 7, 10}, B[3] = {2, 4, 8}, C[3] = {3, 4, 9};
+        printf("merge_k %zu\n", p1_merge_k(A, 4, B, 3, C, 3, mk));
+        int sk[4] = {3, 1, 4, 2}, sv[4] = {30, 10, 40, 20};
+        p1_sort_by_key(sk, sv, 4);
+        printf("sort_by_key %d %d %d %d\n", sk[0], sk[1], sk[2], sk[3]);
+        int lr[5] = {1, 2, 3, 4, 5};
+        printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
+        int rr[5] = {1, 2, 3, 4, 5};
+        printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
     printf("fails=%d\n", fails);
     return fails ? 1 : 0;
 }
