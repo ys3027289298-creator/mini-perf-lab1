@@ -97,3 +97,19 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+# ---- 区间和专题：高速前缀引擎（详见 python/range_sum.py）----
+# 旧 range_sum 是“每条调用一次封送 + C 内逐元素累加”的基线，保持不变；
+# 新路径 RangeSumTable 建一次 int64 前缀表（p1_rs_build），一万个区间
+# 走一次 p1_rs_batch，整批端到端恰好两次 FFI 进入。
+def rs_table(data=None, **kw):
+    """创建常驻原生侧的区间和前缀表：``perf1.rs_table(values)``。"""
+    from range_sum import RangeSumTable
+    return RangeSumTable(data, **kw)
+
+
+def rs_range_sums(data, pairs):
+    """便捷入口：建表 + 整批区间和，返回 list[int]（整流程 2 次 FFI）。"""
+    from range_sum import range_sums
+    return range_sums(data, pairs)

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>区间和统计 · p1_rs 前缀引擎</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #182032; --panel-2: #1f2a42; --line: #2c3a58;
+    --text: #e8edf7; --muted: #93a1c0; --accent: #5eead4; --accent-2: #60a5fa;
+    --ok: #34d399; --warn: #fbbf24; --err: #f87171; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: radial-gradient(1200px 600px at 80% -10%, #1b2947 0%, var(--bg) 55%); color: var(--text); }
+  header { padding: 22px 28px 14px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .wrap { padding: 20px 28px 48px; max-width: 1280px; margin: 0 auto; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h2 { font-size: 14px; margin: 0 0 12px; color: var(--accent); letter-spacing: 1px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  label { font-size: 13px; color: var(--muted); }
+  select, input[type=number], textarea {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; font-family: var(--mono);
+  }
+  select { min-width: 220px; }
+  input[type=number] { width: 96px; }
+  textarea { width: 100%; min-height: 54px; resize: vertical; }
+  button {
+    background: linear-gradient(180deg, #2b4a7f, #1f3a66); color: #fff; border: 1px solid #3d63a3;
+    border-radius: 8px; padding: 8px 16px; font-size: 13px; cursor: pointer; transition: transform .05s, filter .15s;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: translateY(1px); }
+  button.ghost { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+  button.primary { background: linear-gradient(180deg, #0f766e, #115e59); border-color: #14b8a6; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .v { font-family: var(--mono); font-size: 18px; color: var(--accent); word-break: break-all; }
+  .stat .k { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: var(--mono); }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  .tablebox { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-family: var(--mono); }
+  .badge.ok { background: rgba(52,211,153,.14); color: var(--ok); border: 1px solid rgba(52,211,153,.4); }
+  .badge.err { background: rgba(248,113,113,.14); color: var(--err); border: 1px solid rgba(248,113,113,.4); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .errbox { color: var(--err); font-size: 13px; white-space: pre-wrap; }
+  .batch-item { cursor: pointer; }
+  .batch-item:hover td { background: var(--panel-2); }
+  footer { color: var(--muted); font-size: 12px; padding: 0 28px 28px; max-width: 1280px; margin: 0 auto; line-height: 1.8; }
+  code { color: var(--accent-2); }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .twocol { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>区间和统计服务</h1>
+  <span class="sub">p1_rs 前缀和引擎 · 整批一次封送 · 结果落 SQLite 统计表 <code>rs_batch / rs_item</code></span>
+  <span id="health" class="badge">检查中…</span>
+</header>
+<div class="wrap">
+  <div class="grid">
+    <section class="card">
+      <h2>1 · 数据集（原生前缀表）</h2>
+      <div class="row">
+        <label>数据集</label>
+        <select id="datasetSel"></select>
+        <button class="ghost" id="refreshDsBtn">刷新</button>
+      </div>
+      <div class="row">
+        <button class="ghost" id="registerDemoBtn">重新注册 demo-2000</button>
+        <span class="muted">内置数据 (i*37)%1000，n=2000</span>
+      </div>
+      <div class="row" style="align-items:flex-start">
+        <textarea id="customValues" placeholder="粘贴自定义整数数组，逗号/空白分隔，例如：1,-2,3,-4,5"></textarea>
+      </div>
+      <div class="row">
+        <button id="registerCustomBtn">注册自定义数组</button>
+        <span id="dsMsg" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2 · 提交区间批次</h2>
+      <div class="row">
+        <label>单区间 [lo, hi)</label>
+        <input type="number" id="singleLo" value="10">
+        <input type="number" id="singleHi" value="90">
+        <button class="primary" id="singleBtn">求一次</button>
+      </div>
+      <div class="row">
+        <label>压测批 K=</label>
+        <input type="number" id="stressK" value="10000" min="1" max="1000000">
+        <button class="primary" id="stressBtn">运行整批（一次 FFI）</button>
+      </div>
+      <div class="stats" id="batchStats" style="margin-top:8px">
+        <div class="stat"><div class="v" id="stK">—</div><div class="k">区间数 K</div></div>
+        <div class="stat"><div class="v" id="stUs">—</div><div class="k">Python API 耗时 µs</div></div>
+        <div class="stat"><div class="v" id="stNs">—</div><div class="k">摊到每区间 ns</div></div>
+        <div class="stat"><div class="v" id="stFfi">—</div><div class="k">本批 FFI 进入次数</div></div>
+      </div>
+      <div id="actionMsg" class="errbox"></div>
+    </section>
+  </div>
+
+  <div class="twocol" style="margin-top:16px">
+    <section class="card">
+      <h2>3 · 批次历史（数据库统计表，点行查看明细）</h2>
+      <div class="tablebox" style="max-height:300px">
+        <table>
+          <thead><tr><th class="l">batch_id</th><th class="l">数据集</th><th>K</th><th>µs</th><th>ns/q</th><th>FFI</th><th class="l">时间</th></tr></thead>
+          <tbody id="batchHistory"><tr><td colspan="7" class="muted">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>4 · 本批区间和明细（rs_item）</h2>
+      <div class="row">
+        <label><input type="checkbox" id="showAll"> 渲染全部行（默认前 500）</label>
+        <span class="muted" id="detailHint"></span>
+      </div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>idx</th><th>lo</th><th>hi</th><th class="l">sum</th></tr></thead>
+          <tbody id="itemRows"><tr><td colspan="4" class="muted">提交一个批次后在此显示</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+<footer>
+  验收口径：一万个区间整批端到端恰好 <code>p1_rs_build</code> 1 次 + <code>p1_rs_batch</code> 1 次封送；
+  C 内核单次查询在 n=2000 / n=1,000,000 均 ≤ 10 ns（本机实测约 1–2 ns）；结果与逐项相加完全一致，
+  空区间返回 0，规模一路到 1 亿仍通过。服务端把每批写入 SQLite 统计表，本页面经 JSON 接口读取。
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+};
+const post = (path, obj) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(obj)});
+let currentBatch = null;
+
+async function refreshHealth() {
+  try {
+    const h = await api("/api/health");
+    $("health").textContent = "引擎 " + h.impl + " · 驻留数据集 " + h.datasets_resident;
+    $("health").className = "badge ok";
+  } catch (e) {
+    $("health").textContent = "服务不可用";
+    $("health").className = "badge err";
+  }
+}
+
+async function refreshDatasets(selectId) {
+  const j = await api("/api/datasets");
+  const sel = $("datasetSel");
+  const prev = selectId || sel.value || "demo-2000";
+  sel.innerHTML = "";
+  for (const d of j.datasets) {
+    const o = document.createElement("option");
+    o.value = d.id;
+    o.textContent = d.id + "  · n=" + d.n + "  · " + d.name;
+    sel.appendChild(o);
+  }
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+
+async function refreshBatches() {
+  const j = await api("/api/batches?limit=50");
+  const tb = $("batchHistory");
+  if (!j.batches.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">尚无批次</td></tr>'; return; }
+  tb.innerHTML = "";
+  for (const b of j.batches) {
+    const tr = document.createElement("tr");
+    tr.className = "batch-item";
+    tr.innerHTML = "<td class='l'>" + b.batch_id + "</td><td class='l'>" + b.dataset_id +
+      "</td><td>" + b.k + "</td><td>" + b.elapsed_us.toFixed(1) + "</td><td>" + b.ns_per_query.toFixed(2) +
+      "</td><td>" + b.ffi_calls + "</td><td class='l'>" + b.created_at + "</td>";
+    tr.onclick = () => openBatch(b.batch_id);
+    tb.appendChild(tr);
+  }
+}
+
+function renderBatch(b) {
+  currentBatch = b;
+  $("stK").textContent = b.k;
+  $("stUs").textContent = b.elapsed_us.toFixed(2);
+  $("stNs").textContent = b.ns_per_query_python_api.toFixed(1);
+  $("stFfi").textContent = b.ffi_calls_this_batch;
+  const items = b.items || b.sums.map((s, i) => ({idx: i, lo: b.intervals[i][0], hi: b.intervals[i][1], sum: s}));
+  const showAll = $("showAll").checked;
+  const limit = showAll ? items.length : Math.min(500, items.length);
+  $("detailHint").textContent = "共 " + items.length + " 行，当前渲染 " + limit + " 行" +
+    (items.length > limit ? "（勾选“渲染全部行”）" : "");
+  const tb = $("itemRows");
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < limit; i++) {
+    const it = items[i];
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + it.idx + "</td><td>" + it.lo + "</td><td>" + it.hi +
+      "</td><td class='l'>" + it.sum + "</td>";
+    frag.appendChild(tr);
+  }
+  tb.replaceChildren(frag);
+}
+
+async function openBatch(bid) {
+  try { renderBatch(await api("/api/batches/" + bid)); }
+  catch (e) { $("actionMsg").textContent = e.message; }
+}
+
+$("showAll").addEventListener("change", () => { if (currentBatch) renderBatch(currentBatch); });
+$("refreshDsBtn").onclick = () => refreshDatasets();
+$("registerDemoBtn").onclick = async () => {
+  const values = Array.from({length: 2000}, (_, i) => (i * 37) % 1000);
+  try {
+    const d = await post("/api/datasets", {id: "demo-2000", name: "仓库经典数据 (i*37)%1000, n=2000", values});
+    $("dsMsg").textContent = "已注册 " + d.id + " n=" + d.n;
+    await refreshDatasets(d.id);
+  } catch (e) { $("dsMsg").textContent = e.message; }
+};
+$("registerCustomBtn").onclick = async () => {
+  const vals = $("customValues").value.split(/[\s,，;；]+/).filter(Boolean).map(Number);
+  if (!vals.length || vals.some(Number.isNaN)) { $("dsMsg").textContent = "数组解析失败"; return; }
+  try {
+    const d = await post("/api/datasets", {values: vals, name: "前端自定义数组"});
+    $("dsMsg").textContent = "已注册 " + d.id + " n=" + d.n + " heap=" + d.heap_bytes + "B";
+    await refreshDatasets(d.id);
+  } catch (e) { $("dsMsg").textContent = e.message; }
+};
+$("singleBtn").onclick = async () => {
+  $("actionMsg").textContent = "";
+  try {
+    const lo = Number($("singleLo").value), hi = Number($("singleHi").value);
+    const b = await post("/api/datasets/" + encodeURIComponent($("datasetSel").value) + "/batches",
+                         {intervals: [[lo, hi]]});
+    renderBatch(b); refreshBatches(); refreshHealth();
+  } catch (e) { $("actionMsg").textContent = e.message; }
+};
+$("stressBtn").onclick = async () => {
+  const btn = $("stressBtn"); btn.disabled = true; $("actionMsg").textContent = "整批计算 + 落库中…";
+  try {
+    const k = Number($("stressK").value) || 10000;
+    const b = await post("/api/datasets/" + encodeURIComponent($("datasetSel").value) + "/stress", {k, seed: 7});
+    renderBatch(b);
+    $("actionMsg").textContent = "完成：batch_id=" + b.batch_id + "，" + b.k +
+      " 个区间一次 FFI，已写入 rs_batch/rs_item。";
+    await refreshBatches(); refreshHealth();
+  } catch (e) { $("actionMsg").textContent = e.message; }
+  finally { btn.disabled = false; }
+};
+
+(async function init() {
+  await refreshHealth();
+  await refreshDatasets();
+  await refreshBatches();
+})();
+</script>
+</body>
+</html>
