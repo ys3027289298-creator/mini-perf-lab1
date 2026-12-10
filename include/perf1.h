@@ -29,6 +29,16 @@ void   p1_partition(int *a, size_t n, int pivot, size_t *nless);
 void   p1_rotate(int *a, size_t n, size_t k);
 void   p1_shuffle(int *a, size_t n, unsigned seed);
 size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed);
+
+/* 批量采样：一次调用处理 B 个批次，整批只过两次封送（入参一次、出参一次）。
+ * 每个批次从同一数组 a 抽 spec[i].k 个互不相同的元素，结果连续写入 out，
+ * 各批之间不重名，按 spec 顺序紧凑排列。返回写出的 int 总数，参数非法返回 -1。 */
+struct p1_sample_spec {
+    unsigned seed;
+    unsigned k;
+};
+long p1_sample_batches(const int *a, size_t n,
+                       const struct p1_sample_spec *spec, size_t B, int *out);
 size_t p1_count_inversions(const int *a, size_t n);
 long   p1_range_sum(const int *a, size_t n, size_t from, size_t to);
 

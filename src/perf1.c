@@ -205,15 +205,88 @@ void p1_shuffle(int *a, size_t n, unsigned seed) {
     }
 }
 
-size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed) {
+/* ---- 采样：确定性随机流 + 只抽 k 个，O(k) 时间、堆 ≤ n/8 字节 ---- */
+
+/* SplitMix64：统计质量好（通过 BigCrush），纯整数运算、跨平台结果完全确定。
+ * 早期用 LCG 在拒绝采样下暴露出格结构相关性，卡方均匀性不过，故换掉。 */
+typedef struct { unsigned long long s; } p1_rng_t;
+
+static inline void p1_rng_init(p1_rng_t *r, unsigned seed) {
+    r->s = (unsigned long long)seed + 0x9e3779b97f4a7c15ULL;
+}
+
+static inline unsigned long long p1_rng_next(p1_rng_t *r) {
+    unsigned long long z = (r->s += 0x9e3779b97f4a7c15ULL);
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+    return z ^ (z >> 31);
+}
+
+/* 返回 [0, m) 上的均匀数，拒绝采样消掉取模偏差 */
+static inline size_t p1_rng_below(p1_rng_t *r, size_t m) {
+    if (m <= 1) return 0;
+    if ((m & (m - 1)) == 0)                   /* 2 的幂：直接取位，零拒绝 */
+        return (size_t)p1_rng_next(r) & (m - 1);
+    unsigned long long mask = 1;              /* 覆盖 m 的最小全 1 掩码 */
+    while (mask < (unsigned long long)m) mask = (mask << 1) | 1;
+    unsigned long long x;
+    do {
+        x = p1_rng_next(r) & mask;
+    } while (x >= (unsigned long long)m);
+    return (size_t)x;
+}
+
+/* k 较小时在栈上线性查重；阈值取 32，k=10 的常态全程零堆分配。 */
+#define P1_SAMPLE_SMALL_K 32
+
+static size_t sample_k_impl(const int *a, size_t n, int *out, size_t k, unsigned seed) {
+    if (n == 0 || k == 0) return 0;
     if (k > n) k = n;
-    int *c = (int *)malloc(n * sizeof(int));
-    if (!c) return 0;
-    memcpy(c, a, n * sizeof(int));
-    p1_shuffle(c, n, seed);
-    for (size_t i = 0; i < k; i++) out[i] = c[i];
-    free(c);
+    p1_rng_t rng;
+    p1_rng_init(&rng, seed);
+    size_t idx[P1_SAMPLE_SMALL_K];
+    size_t got = 0;
+
+    if (k <= P1_SAMPLE_SMALL_K) {
+        while (got < k) {
+            size_t j = p1_rng_below(&rng, n);
+            int dup = 0;
+            for (size_t t = 0; t < got; t++)
+                if (idx[t] == j) { dup = 1; break; }
+            if (!dup) { idx[got++] = j; }
+        }
+        for (size_t t = 0; t < k; t++) out[t] = a[idx[t]];
+        return k;
+    }
+
+    /* k 大：n/8 字节位图查重，最多一次 calloc，堆占用 ≤ 输入的 12.5%（按 int 算） */
+    size_t nbytes = (n + 7) / 8;
+    unsigned char *seen = (unsigned char *)calloc(nbytes, 1);
+    if (!seen) return 0;
+    while (got < k) {
+        size_t j = p1_rng_below(&rng, n);
+        if (seen[j >> 3] & (unsigned char)(1u << (j & 7))) continue;
+        seen[j >> 3] |= (unsigned char)(1u << (j & 7));
+        out[got++] = a[j];
+    }
+    free(seen);
     return k;
+}
+
+size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed) {
+    return sample_k_impl(a, n, out, k, seed);
+}
+
+long p1_sample_batches(const int *a, size_t n,
+                       const struct p1_sample_spec *spec, size_t B, int *out) {
+    if (B > 0 && (spec == NULL || out == NULL || a == NULL || n == 0)) return -1;
+    long total = 0;
+    for (size_t i = 0; i < B; i++) {
+        if (spec[i].k > n) return -1;
+        size_t m = sample_k_impl(a, n, out + total, (size_t)spec[i].k, spec[i].seed);
+        total += (long)m;
+    }
+    return total;
 }
 
 size_t p1_count_inversions(const int *a, size_t n) {
