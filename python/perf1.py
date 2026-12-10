@@ -53,6 +53,10 @@ _LIB.p1_count_inversions.argtypes = [_I, _SZ]
 _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
+_LIB.p1_lis_length.argtypes = [_I, _SZ]
+_LIB.p1_lis_length.restype = _SZ
+_LIB.p1_lis_length_ref.argtypes = [_I, _SZ]
+_LIB.p1_lis_length_ref.restype = _SZ
 
 
 def _arr(seq):
@@ -97,3 +101,20 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def lis(seq):
+    """整批一次封送进、一次封送出；返回最长严格上升子序列长度。"""
+    a = _arr(seq)
+    return _LIB.p1_lis_length(a, len(seq))
+
+
+def lis_raw(a, n):
+    """a 已是 ctypes 数组时直接调，不再封送（服务端批处理路径用）。"""
+    return _LIB.p1_lis_length(a, n)
+
+
+def lis_ref(seq):
+    """O(n^2) DP 基准，只用于对拍校验。"""
+    a = _arr(seq)
+    return _LIB.p1_lis_length_ref(a, len(seq))

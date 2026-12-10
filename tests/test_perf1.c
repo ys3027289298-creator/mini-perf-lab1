@@ -129,6 +129,29 @@ int main(void) {
         int rv = 0;
         printf("longest_run %zu value=%d\n", p1_longest_run(run, 8, &rv), rv);
         printf("lis %zu\n", p1_lis_length(run, 8));
+        /* LIS 对拍：快版必须和 DP 基准完全一致 */
+        {
+            int eq[32], inc[32], dec[32], rnd[32];
+            for (int i = 0; i < 32; i++) {
+                eq[i] = 7;
+                inc[i] = i;
+                dec[i] = 31 - i;
+                rnd[i] = ((i * 37) % 100) - 50;
+            }
+            const int *shapes[4] = {eq, inc, dec, rnd};
+            const char *snames[4] = {"全等", "递增", "递减", "随机"};
+            for (int s = 0; s < 4; s++) {
+                size_t fast = p1_lis_length(shapes[s], 32);
+                size_t slow = p1_lis_length_ref(shapes[s], 32);
+                if (fast != slow) {
+                    printf("lis %s: 快版 %zu != DP %zu\n", snames[s], fast, slow);
+                    fails++;
+                }
+                if (fast != p1_lis_length(shapes[s], 32)) { printf("lis %s: 两次结果不同\n", snames[s]); fails++; }
+            }
+            if (p1_lis_length(eq, 32) != 1) { printf("lis 全等应为 1\n"); fails++; }
+            if (p1_lis_length(inc, 32) != 32) { printf("lis 递增应为 32\n"); fails++; }
+        }
         printf("equal_run %zu\n", p1_longest_equal_run(run, 8));
         int pm[3] = {1, 2, 3};
         printf("next_perm %d first=%d\n", p1_next_permutation(pm, 3), pm[0]);

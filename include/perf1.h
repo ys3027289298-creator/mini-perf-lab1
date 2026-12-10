@@ -75,6 +75,7 @@ int    p1_argmin(const int *a, size_t n);
 int    p1_argmax(const int *a, size_t n);
 size_t p1_longest_run(const int *a, size_t n, int *value);
 size_t p1_lis_length(const int *a, size_t n);
+size_t p1_lis_length_ref(const int *a, size_t n); /* O(n^2) DP，仅校验用 */
 size_t p1_longest_equal_run(const int *a, size_t n);
 int    p1_next_permutation(int *a, size_t n);
 int    p1_prev_permutation(int *a, size_t n);

@@ -594,7 +594,8 @@ size_t p1_longest_run(const int *a, size_t n, int *value) {
     return best;
 }
 
-size_t p1_lis_length(const int *a, size_t n) {
+/* 动态规划基准：O(n^2)，只用于校验 p1_lis_length 的结果，别在批处理路径上调 */
+size_t p1_lis_length_ref(const int *a, size_t n) {
     if (n == 0) return 0;
     size_t *d = (size_t *)malloc(n * sizeof(size_t));
     if (!d) return 0;
@@ -606,6 +607,27 @@ size_t p1_lis_length(const int *a, size_t n) {
     }
     free(d);
     return best;
+}
+
+/* 尾巴数组 + 二分：O(n log n)。t[len] 是长度为 len+1 的上升子序列的最小末尾，
+ * 额外空间只有一个 int[n]，堆占用为输入的两倍。纯函数，同输入必同输出。 */
+size_t p1_lis_length(const int *a, size_t n) {
+    if (n == 0) return 0;
+    int *t = (int *)malloc(n * sizeof(int));
+    if (!t) return 0;
+    size_t len = 0;
+    for (size_t i = 0; i < n; i++) {
+        int v = a[i];
+        if (len == 0 || v > t[len - 1]) { t[len++] = v; continue; } /* 递增快路 */
+        size_t lo = 0, hi = len;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo) / 2;
+            if (t[mid] < v) lo = mid + 1; else hi = mid;
+        }
+        t[lo] = v;
+    }
+    free(t);
+    return len;
 }
 
 size_t p1_longest_equal_run(const int *a, size_t n) {
