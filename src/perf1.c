@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "quick_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -43,8 +44,10 @@ static void merge_rec(int *a, size_t n) {
 }
 void p1_merge_sort(int *a, size_t n) { merge_rec(a, n); }
 
-/* 快排：每层都 malloc 两个数组，分割完再拷回 */
-static void quick_rec(int *a, size_t n) {
+/* 快排教学基线（事故中的旧实现，保留用于前后对比）：
+ * 每层都 malloc 两个 n 等大数组，分割完再拷回，父层缓冲要等两个递归
+ * 分支都排完才一起 free —— 峰值约 3 倍输入（含绑定侧的入站缓冲）。 */
+static void quick_rec_naive(int *a, size_t n) {
     if (n < 2) return;
     int pivot = a[n / 2];
     int *lo = (int *)malloc(n * sizeof(int));
@@ -55,15 +58,19 @@ static void quick_rec(int *a, size_t n) {
         if (i == n / 2) continue;
         if (a[i] < pivot) lo[nl++] = a[i]; else hi[nh++] = a[i];
     }
-    quick_rec(lo, nl);
-    quick_rec(hi, nh);
+    quick_rec_naive(lo, nl);
+    quick_rec_naive(hi, nh);
     size_t k = 0;
     for (size_t i = 0; i < nl; i++) a[k++] = lo[i];
     a[k++] = pivot;
     for (size_t i = 0; i < nh; i++) a[k++] = hi[i];
     free(lo); free(hi);
 }
-void p1_quick_sort(int *a, size_t n) { quick_rec(a, n); }
+void p1_quick_sort_naive(int *a, size_t n) { quick_rec_naive(a, n); }
+
+/* 服务端批处理路径的快排：原地三路 Introsort（src/quick_fast.c），
+ * 内核 0 堆分配、最坏 O(n log n)；ABI 与旧 p1_quick_sort 完全一致。 */
+void p1_quick_sort(int *a, size_t n) { qf_quick_sort(a, n); }
 
 /* 堆排：每次都从零重建堆 */
 static void sift(int *a, size_t n, size_t i) {

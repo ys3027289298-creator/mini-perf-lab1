@@ -8,6 +8,8 @@ void p1_insertion_sort(int *a, size_t n);
 void p1_selection_sort(int *a, size_t n);
 void p1_merge_sort(int *a, size_t n);
 void p1_quick_sort(int *a, size_t n);
+/* 事故旧版快排（每层两块 n 等大 malloc），仅作基线对照，服务路径不要用 */
+void p1_quick_sort_naive(int *a, size_t n);
 void p1_heap_sort(int *a, size_t n);
 
 /* 查找与边界 */

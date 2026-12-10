@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快排批处理基准台 · mini-perf-lab1</title>
+<style>
+  :root{
+    color-scheme: light;
+    --surface-1:#fcfcfb; --surface-2:#f3f2ee; --ink:#0b0b0b; --ink-2:#52514e; --ink-3:#8a8984;
+    --line:#e3e1da; --grid:#eceae3;
+    --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a;
+    --good:#008300; --bad:#e34948; --warn:#eda100;
+    --bar-track:#e9e7e0; --shadow:0 1px 2px rgba(11,11,11,.06),0 4px 16px rgba(11,11,11,.05);
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --surface-1:#1a1a19; --surface-2:#242422; --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#8f8e86;
+    --line:#34342f; --grid:#2c2c28;
+    --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+    --good:#3fa93f; --bad:#e66767; --warn:#c98500;
+    --bar-track:#30302c; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --surface-1:#1a1a19; --surface-2:#242422; --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#8f8e86;
+      --line:#34342f; --grid:#2c2c28;
+      --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
+      --good:#3fa93f; --bad:#e66767; --warn:#c98500;
+      --bar-track:#30302c; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--surface-2);color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:16px 22px;background:var(--surface-1);border-bottom:1px solid var(--line);}
+  header.top h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  .engine{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;
+    color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);
+    padding:3px 9px;border-radius:999px;}
+  .spacer{flex:1}
+  button,.sel{font:inherit;color:var(--ink);background:var(--surface-1);border:1px solid var(--line);
+    border-radius:8px;padding:7px 13px;cursor:pointer;transition:border-color .15s,background .15s;}
+  button:hover{border-color:var(--series-1)}
+  button.primary{background:var(--series-1);border-color:var(--series-1);color:#fff;font-weight:600}
+  button.primary:hover{filter:brightness(1.06)}
+  button:disabled{opacity:.55;cursor:wait}
+  .sel{padding:7px 8px}
+  main{max-width:1180px;margin:0 auto;padding:18px 22px 48px;display:flex;flex-direction:column;gap:16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .card{background:var(--surface-1);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+  .card .k{color:var(--ink-2);font-size:12.5px}
+  .card .v{font-size:24px;font-weight:680;margin-top:2px;font-variant-numeric:tabular-nums}
+  .card .s{color:var(--ink-3);font-size:12px;margin-top:2px}
+  .panel{background:var(--surface-1);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+  .panel h2{font-size:15px;margin:0 0 12px;font-weight:650;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .gate{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;
+    padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink-2);background:var(--surface-2)}
+  .gate.pass{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,var(--line))}
+  .gate.fail{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  .hint{color:var(--ink-3);font-size:12.5px}
+  .chart-wrap{position:relative;width:100%;overflow-x:auto}
+  svg.chart{width:100%;min-width:680px;height:auto;display:block}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-text{fill:var(--ink-2);font-size:11px}
+  .axis-title{fill:var(--ink-2);font-size:12px}
+  .budget-line{stroke:var(--ink-3);stroke-width:1.5;stroke-dasharray:6 5;fill:none}
+  .budget-mark{fill:var(--surface-1);stroke:var(--ink-3);stroke-width:1.6}
+  .budget-label{fill:var(--ink-2);font-size:11px;font-weight:600}
+  .series-line{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .pt{stroke:var(--surface-1);stroke-width:1.6;cursor:pointer}
+  .hit{fill:transparent;cursor:pointer}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
+  .legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  #tooltip{position:fixed;pointer-events:none;z-index:30;display:none;max-width:260px;
+    background:var(--ink);color:var(--surface-1);padding:8px 11px;border-radius:8px;font-size:12px;
+    box-shadow:0 6px 24px rgba(0,0,0,.25);font-variant-numeric:tabular-nums;white-space:pre-line}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--ink-2);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--surface-1)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .table-scroll{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  .bar-cell{min-width:150px}
+  .bar-track{height:8px;background:var(--bar-track);border-radius:4px;overflow:hidden;margin-top:3px}
+  .bar-fill{height:100%;border-radius:4px;background:var(--series-1)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+  .tag.ok{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
+  .tag.no{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+  .tag.path{color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line)}
+  .msg{font-size:12.5px;color:var(--bad);min-height:18px}
+  .grid-2{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:980px){.grid-2.two{grid-template-columns:1.25fr 1fr}}
+  footer{color:var(--ink-3);font-size:12px;text-align:center;padding:8px 0 30px}
+  a{color:var(--series-1)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>快排批处理基准台</h1>
+  <span class="engine" id="engine-badge">engine: …</span>
+  <span class="gate" id="gate-marshal"><span class="dot"></span>2,000 条整批 · 两次封送</span>
+  <span class="spacer"></span>
+  <button class="sel" id="theme-btn" type="button" aria-label="切换明暗主题">🌓 主题</button>
+  <button id="refresh-btn" type="button">刷新</button>
+</header>
+
+<main>
+  <section class="cards" aria-label="聚合统计">
+    <div class="card"><div class="k">批次数（基准表 sort_batch）</div><div class="v" id="st-batches">–</div><div class="s">服务内单调批次号</div></div>
+    <div class="card"><div class="k">累计排序条数</div><div class="v" id="st-rows">–</div><div class="s">所有批次 n 之和</div></div>
+    <div class="card"><div class="k">正确批次</div><div class="v" id="st-correct">–</div><div class="s">与 sorted 逐元素一致</div></div>
+    <div class="card"><div class="k">C 排序段 · 最小耗时</div><div class="v" id="st-min">–</div><div class="s" id="st-min-s">纯 C 内核，不含封送</div></div>
+    <div class="card"><div class="k">C 排序段 · 平均 / 最大</div><div class="v" id="st-avg">–</div><div class="s" id="st-max">–</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>验收硬门（来自任务书，数值取 /api/scale 最新扫描）
+      <span class="gate" id="gate-2k"><span class="dot"></span>n=2,000 ≤ 40 µs</span>
+      <span class="gate" id="gate-1m"><span class="dot"></span>n=1,000,000 ≤ 50 ms</span>
+      <span class="gate" id="gate-heap"><span class="dot"></span>内核零堆临时块 · 峰值 ≤ 输入一成</span>
+    </h2>
+    <div class="controls">
+      <label class="hint" for="pat-sel">分布</label>
+      <select class="sel" id="pat-sel">
+        <option value="canonical">canonical (i·37)%1000</option>
+        <option value="sorted">已升序</option>
+        <option value="reverse">完全逆序</option>
+        <option value="rand32">宽域随机</option>
+        <option value="dup100">高重复 (mod 100)</option>
+        <option value="same">全相同</option>
+      </select>
+      <label class="hint" for="n-sel">每批条数</label>
+      <select class="sel" id="n-sel">
+        <option>2000</option><option>20000</option><option>100000</option>
+        <option>200000</option><option>1000000</option>
+      </select>
+      <button class="primary" id="run-batch-btn" type="button">跑一批并落库</button>
+      <button id="sweep-btn" type="button">九档扫描 2k→1M 并落库</button>
+      <span class="msg" id="action-msg" role="status" aria-live="polite"></span>
+    </div>
+    <div class="chart-wrap">
+      <svg class="chart" id="chart" viewBox="0 0 780 400" role="img"
+           aria-label="九档规模实测中位数与预算的双对数图；下方表格提供同样数据"></svg>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="grid-2 two">
+    <section class="panel">
+      <h2>每批排序耗时（接口 /api/batches）
+        <span class="hint" style="font-weight:400">条长为对数相对值，数值为纯 C 段</span>
+      </h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th>#</th><th>分布</th><th class="num">条数</th><th class="num">C 耗时</th>
+            <th class="num">端到端</th><th class="num">封送 入/出 µs</th><th>路径</th><th>正确</th><th class="bar-cell">相对</th>
+          </tr></thead>
+          <tbody id="batch-rows"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>规模基准表（/api/scale）</h2>
+      <div class="table-scroll" style="max-height:300px">
+        <table>
+          <thead><tr><th class="num">n</th><th>分布</th><th class="num">中位</th><th class="num">最小</th>
+            <th class="num">ns/元素</th><th>预算</th><th>判定</th></tr></thead>
+          <tbody id="scale-rows"><tr><td colspan="7" class="hint">尚未扫描</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    mini-perf-lab1 · 快排服务端批处理路径 · C 原地 Introsort（qf_quick_sort，0 堆分配）+ ctypes 两次批量封送 ·
+    数据落 SQLite <code>sort_batch / sort_scale_bench</code> · 本页离线无 CDN
+  </footer>
+</main>
+<div id="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const COLORS = {canonical:"var(--series-1)", sorted:"var(--series-2)", reverse:"var(--series-3)",
+  rand32:"#6250d6", dup100:"#eda100", same:"#e87ba4"};
+const COLOR_HEX = {canonical:"#2a78d6", sorted:"#eb6834", reverse:"#1baf7a",
+  rand32:"#6250d6", dup100:"#eda100", same:"#e87ba4"};
+const TIER_LABEL = {2000:"2k",5000:"5k",10000:"10k",20000:"20k",50000:"50k",
+  100000:"100k",200000:"200k",500000:"500k",1000000:"1M"};
+
+function fmtUs(v){
+  if(v==null||!isFinite(v)) return "–";
+  if(v>=1000) return (v/1000).toFixed(v>=10000?1:2)+" ms";
+  if(v>=100) return v.toFixed(0)+" µs";
+  return v.toFixed(1)+" µs";
+}
+function fmtN(n){ return n>=10000 ? (n/1000)+"k" : String(n); }
+function setMsg(t, isErr){ const m=$("action-msg"); m.textContent=t||""; m.style.color=isErr?"var(--bad)":"var(--ink-3)"; }
+
+async function getJSON(url){
+  const r = await fetch(url, {cache:"no-store"});
+  if(!r.ok) throw new Error(url+" -> "+r.status);
+  return r.json();
+}
+async function postJSON(url, body){
+  const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || (url+" -> "+r.status));
+  return j;
+}
+
+async function loadHealth(){
+  try{ const h = await getJSON("/health"); $("engine-badge").textContent = "engine: "+h.engine; }
+  catch(e){ $("engine-badge").textContent = "engine: 服务未连接"; }
+}
+
+async function loadStats(){
+  try{
+    const s = await getJSON("/api/stats");
+    $("st-batches").textContent = s.batches ?? 0;
+    $("st-rows").textContent = Number(s.total_rows||0).toLocaleString();
+    $("st-correct").textContent = (s.correct_batches??0)+" / "+(s.batches??0);
+    $("st-min").textContent = fmtUs(s.min_us);
+    $("st-min-s").textContent = "全部批次 C 段最小值";
+    $("st-avg").textContent = fmtUs(s.avg_us);
+    $("st-max").textContent = "最大 "+fmtUs(s.max_us);
+  }catch(e){/* 服务未起时保持占位 */}
+}
+
+function barWidth(elapsed, max){
+  if(!(max>0)||!(elapsed>0)) return 2;
+  return Math.max(2, Math.log10(elapsed+1)/Math.log10(max+1)*100);
+}
+
+async function loadBatches(){
+  let rows=[];
+  try{ rows = (await getJSON("/api/batches?limit=50")).batches||[]; }catch(e){ return; }
+  const tb = $("batch-rows");
+  if(!rows.length){ tb.innerHTML='<tr><td colspan="9" class="hint">还没有批次，点“跑一批并落库”</td></tr>'; return; }
+  const maxE = Math.max(...rows.map(r=>r.elapsed_us||0));
+  tb.innerHTML = rows.map(r=>{
+    const w = barWidth(r.elapsed_us, maxE);
+    const mi = r.marshal_in_us==null?"–":r.marshal_in_us.toFixed(1);
+    const mo = r.marshal_out_us==null?"–":r.marshal_out_us.toFixed(1);
+    return `<tr>
+      <td>${r.batch_no}</td>
+      <td>${escapeHtml(r.pattern)}</td>
+      <td class="num">${Number(r.n).toLocaleString()}</td>
+      <td class="num"><b>${fmtUs(r.elapsed_us)}</b></td>
+      <td class="num">${fmtUs(r.total_us)}</td>
+      <td class="num">${mi} / ${mo}</td>
+      <td><span class="tag path">${r.path}</span></td>
+      <td>${r.correct? '<span class="tag ok">✓ 正确</span>':'<span class="tag no">✗ 错误</span>'}</td>
+      <td class="bar-cell"><div class="bar-track" title="C 耗时 ${fmtUs(r.elapsed_us)}（对数相对条）">
+        <div class="bar-fill" style="width:${w.toFixed(1)}%;background:${r.correct?'var(--series-1)':'var(--bad)'}"></div></div></td>
+    </tr>`;
+  }).join("");
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ---------- 双对数图 ---------- */
+const SVGNS="http://www.w3.org/2000/svg";
+function el(name, attrs, parent){
+  const e=document.createElementNS(SVGNS,name);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(parent) parent.appendChild(e);
+  return e;
+}
+const tip = $("tooltip");
+function showTip(html, x, y){ tip.innerHTML=html; tip.style.display="block";
+  const r=tip.getBoundingClientRect();
+  let left=x+14, top=y+14;
+  if(left+r.width>window.innerWidth-8) left=x-r.width-14;
+  if(top+r.height>window.innerHeight-8) top=y-r.height-14;
+  tip.style.left=left+"px"; tip.style.top=top+"px";
+}
+function hideTip(){ tip.style.display="none"; }
+
+function renderChart(rows){
+  const svg=$("chart"); svg.innerHTML="";
+  const W=780,H=400,M={l:66,r:26,t:22,b:52};
+  const pw=W-M.l-M.r, ph=H-M.t-M.b;
+  const xMin=2000,xMax=1_000_000, yMin=1, yMax=100000; // µs
+  const lx=Math.log10, X=n=>M.l+(lx(n)-lx(xMin))/(lx(xMax)-lx(xMin))*pw;
+  const Y=v=>M.t+(lx(yMax)-lx(Math.max(yMin,Math.min(yMax,v))))/(lx(yMax)-lx(yMin))*ph;
+
+  // 网格 + Y 轴刻度（1µs .. 100ms）
+  const yt=[1,10,100,1000,10000,100000];
+  for(const v of yt){
+    el("line",{x1:M.l,x2:W-M.r,y1:Y(v),y2:Y(v),class:"grid-line"},svg);
+    const t=el("text",{x:M.l-9,y:Y(v)+4,"text-anchor":"end",class:"axis-text"},svg);
+    t.textContent = v>=1000 ? (v/1000)+" ms" : v+" µs";
+  }
+  // X 轴刻度（九档）
+  const xt=[2000,5000,10000,20000,50000,100000,200000,500000,1000000];
+  for(const n of xt){
+    el("line",{x1:X(n),x2:X(n),y1:M.t+ph,y2:M.t+ph+5,stroke:"var(--ink-3)"},svg);
+    const t=el("text",{x:X(n),y:H-18,"text-anchor":"middle",class:"axis-text"},svg);
+    t.textContent=TIER_LABEL[n]||fmtN(n);
+  }
+  const xt2=el("text",{x:M.l+pw/2,y:H-2, "text-anchor":"middle",class:"axis-title"},svg);
+  xt2.textContent="条数 n（对数轴）";
+  const yt2=el("text",{x:16,y:M.t+ph/2,"text-anchor":"middle",class:"axis-title",
+    transform:`rotate(-90 16 ${M.t+ph/2})`},svg);
+  yt2.textContent="C 排序段中位数（µs，对数轴）";
+
+  // 预算锚点连线：(2k,40µs) -> (1M,50000µs)
+  el("line",{x1:X(2000),y1:Y(40),x2:X(1e6),y2:Y(50000),class:"budget-line"},svg);
+  for(const [n,b,lab] of [[2000,40,"预算 40 µs@2k"],[1e6,50000,"预算 50 ms@1M"]]){
+    el("polygon",{points:`${X(n)},${Y(b)-5} ${X(n)+5},${Y(b)} ${X(n)},${Y(b)+5} ${X(n)-5},${Y(b)}`,
+      class:"budget-mark"},svg);
+    const t=el("text",{x:X(n)+(n===2000?10:-10),y:Y(b)-9,"text-anchor":n===2000?"start":"end",
+      class:"budget-label"},svg);
+    t.textContent=lab;
+  }
+
+  // 按分布分组（API 新记录在前；同 key 取最新）
+  const latest=new Map();
+  for(const r of rows){ const k=r.pattern+"|"+r.n; if(!latest.has(k)) latest.set(k,r); }
+  const byPat=new Map();
+  for(const r of latest.values()){
+    if(!byPat.has(r.pattern)) byPat.set(r.pattern,[]);
+    byPat.get(r.pattern).push(r);
+  }
+  const order=["canonical","sorted","reverse","rand32","dup100","same"];
+  const pats=[...byPat.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  const legend=$("legend"); legend.innerHTML="";
+
+  for(const pat of pats){
+    const pts=byPat.get(pat).sort((a,b)=>a.n-b.n);
+    const color=COLOR_HEX[pat]||"#6250d6";
+    if(pts.length>=2){
+      const d=pts.map((r,i)=>`${i?"L":"M"}${X(r.n).toFixed(1)},${Y(r.med_us).toFixed(1)}`).join(" ");
+      el("path",{d,class:"series-line",stroke:color},svg);
+    }
+    const li=document.createElement("span");
+    li.innerHTML=`<i style="background:${color}"></i>${escapeHtml(pat)}`;
+    legend.appendChild(li);
+    for(const r of pts){
+      const c=el("circle",{cx:X(r.n),cy:Y(r.med_us),r:4.5,fill:color,class:"pt"},svg);
+      const hit=el("circle",{cx:X(r.n),cy:Y(r.med_us),r:15,class:"hit"},svg);
+      const html=`<b>${escapeHtml(r.pattern)}</b> · n=${Number(r.n).toLocaleString()}\n`+
+        `中位 ${fmtUs(r.med_us)}｜最小 ${fmtUs(r.min_us)}\n`+
+        `${Number(r.ns_per_elem||0).toFixed(2)} ns/元素｜预算 ${r.budget_us==null?"—":fmtUs(r.budget_us)}｜`+
+        `${r.passed?"✓ 达标":"✗ 超预算"}`;
+      hit.addEventListener("mousemove",e=>showTip(html,e.clientX,e.clientY));
+      hit.addEventListener("mouseleave",hideTip);
+      c.addEventListener("mousemove",e=>showTip(html,e.clientX,e.clientY));
+      c.addEventListener("mouseleave",hideTip);
+    }
+  }
+  if(!pats.length){
+    const t=el("text",{x:M.l+pw/2,y:M.t+ph/2,"text-anchor":"middle",class:"axis-text"},svg);
+    t.textContent="点击“九档扫描”生成曲线（也可先跑一批）";
+  }
+  updateGates(latest);
+  renderScaleTable(latest);
+}
+
+function updateGates(latest){
+  const pick=(n,pat)=>{ const r=latest.get(pat+"|"+n) || latest.get("canonical|"+n); return r; };
+  const g2=$("gate-2k"), g1=$("gate-1m");
+  const r2=pick(2000,"canonical"), r1=pick(1000000,"canonical");
+  const setGate=(g,ok,text)=>{ g.classList.toggle("pass",!!ok); g.classList.toggle("fail",ok===false);
+    g.querySelector(".dot").style.background = ok===true?"var(--good)":ok===false?"var(--bad)":"currentColor";
+    g.lastChild.textContent = " "+text; };
+  if(r2){ setGate(g2, r2.min_us<=40, `n=2,000 最小 ${fmtUs(r2.min_us)} / 中位 ${fmtUs(r2.med_us)} ≤ 40 µs`); }
+  if(r1){ setGate(g1, r1.min_us<=50000, `n=1,000,000 最小 ${fmtUs(r1.min_us)} / 中位 ${fmtUs(r1.med_us)} ≤ 50 ms`); }
+}
+
+function renderScaleTable(latest){
+  const tb=$("scale-rows");
+  const rows=[...latest.values()].sort((a,b)=>b.id-a.id).slice(0,40);
+  if(!rows.length){ tb.innerHTML='<tr><td colspan="7" class="hint">尚未扫描</td></tr>'; return; }
+  tb.innerHTML=rows.map(r=>`<tr>
+    <td class="num">${Number(r.n).toLocaleString()}</td><td>${escapeHtml(r.pattern)}</td>
+    <td class="num">${fmtUs(r.med_us)}</td><td class="num">${fmtUs(r.min_us)}</td>
+    <td class="num">${Number(r.ns_per_elem||0).toFixed(2)}</td>
+    <td class="num">${r.budget_us==null?"—":fmtUs(r.budget_us)}</td>
+    <td>${r.passed?'<span class="tag ok">✓</span>':'<span class="tag no">✗</span>'}</td></tr>`).join("");
+}
+
+async function loadScale(){
+  try{ const rows=(await getJSON("/api/scale?limit=500")).scale||[]; renderChart(rows); }
+  catch(e){ renderChart([]); }
+}
+
+async function runBatch(){
+  const btn=$("run-batch-btn"); btn.disabled=true; setMsg("排序中…");
+  try{
+    const n=Number($("n-sel").value), pattern=$("pat-sel").value;
+    const out=await postJSON("/api/sort",{n,pattern});
+    setMsg(`批次 #${out.batch_no} 完成：n=${out.n}，C 段 ${fmtUs(out.elapsed_us)}，`+
+      `端到端 ${fmtUs(out.total_us)}，正确=${out.correct?"✓":"✗"}`);
+    await Promise.all([loadStats(),loadBatches(),loadScale()]);
+  }catch(e){ setMsg("跑批失败："+e.message,true); }
+  finally{ btn.disabled=false; }
+}
+
+async function runSweep(){
+  const btn=$("sweep-btn"); btn.disabled=true; setMsg("九档扫描中（1M 档需要几秒）…");
+  try{
+    const pattern=$("pat-sel").value;
+    const out=await postJSON("/api/scale-sweep",{sizes:[2000,5000,10000,20000,50000,100000,200000,500000,1000000],pattern});
+    const bad=out.scale.filter(r=>!r.passed);
+    setMsg(bad.length? `扫描完成，${bad.length} 档超预算` : `扫描完成：${out.scale.length} 档全部达标，已落 sort_scale_bench`, bad.length>0);
+    await Promise.all([loadStats(),loadBatches(),loadScale()]);
+  }catch(e){ setMsg("扫描失败："+e.message,true); }
+  finally{ btn.disabled=false; }
+}
+
+$("run-batch-btn").addEventListener("click",runBatch);
+$("sweep-btn").addEventListener("click",runSweep);
+$("refresh-btn").addEventListener("click",()=>Promise.all([loadHealth(),loadStats(),loadBatches(),loadScale()]));
+$("theme-btn").addEventListener("click",()=>{
+  const cur=document.documentElement.getAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", cur==="dark"?"light":"dark");
+});
+window.addEventListener("resize",hideTip);
+
+loadHealth(); loadStats(); loadBatches(); loadScale();
+setInterval(()=>{ loadStats(); loadBatches(); }, 4000);
+</script>
+</body>
+</html>

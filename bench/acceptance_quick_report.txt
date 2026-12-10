@@ -1,0 +1,80 @@
+====================================================================================================
+快排任务验收报告  2026-12-11 06:57:24
+仓库：/home/ys/feedback/uidreczz28joZwpRxz2
+Python：3.12.3 ；内核：quick-introsort-med3-hoare-v2 ；perf1.sort 原生宽度一致=True
+loadavg：0.79 1.09 3.11 1/739 2773082
+====================================================================================================
+
+[G1] 正确性：list/buffer/legacy 三路径 × 规模 × 分布，对拍 sorted
+  [PASS] G1-correct-py Python 三路径 + 1M 六分布共 90 组对拍全部与升序完全一致
+  [PASS] G1-correct-c C test_quick_fast：n=0..72×8 分布 + 四点×6 分布(含1M) + INT 边界 + ABI 符号，qsort memcmp 全过
+  [PASS] G1-correct-py-suite tests/test_quick_py.py 307 项断言全过
+
+[G2] 封送：2,000 条整批只过两次批量封送（入/出各一）+ 一次 C 入口
+  [PASS] G2-marshal marshal_check_quick 全 PASS：list 路径恒 2 次批量封送；2k/20k/200k/1M C 入口恒 1；perf1.sort 已切 array 整块路径
+
+[G3] 堆分配：排序期间不申请与输入等大的临时块；峰值 ≤ 输入一成
+  [PASS] G3-heap-zero heap_check_quick：1M×6 分布 + 2k×3 + 100 批稳态，排序相位分配=0/存活增量=0/输入等大块=0
+  [PASS] G3-heap-budget 内核额外堆峰值=0 字节；1M int 输入 4,000,000 B，一成预算 400,000 B（口径远严于要求）
+  [PASS] G3-py-tracemalloc Python tracemalloc 100 批常驻缓冲后峰值 0.4 KiB（原生 array 不计入 Python 跟踪，无每批大块）
+
+[G4] 2,000 条单次预算 40 µs：C 内核段（fresh 输入，501 轮中位数/最小值）
+    canonical  med=   8.937 us  min=   8.058 us  p90=  10.091 us  ≤40 ✓
+  [PASS] G4-2k-canonical n=2000 canonical C 段中位数 8.94 µs ≤ 40 µs（裕量 4.5×）
+    sorted     med=   5.992 us  min=   5.805 us  p90=   6.277 us  ≤40 ✓
+  [PASS] G4-2k-sorted n=2000 sorted C 段中位数 5.99 µs ≤ 40 µs（裕量 6.7×）
+    reverse    med=   5.980 us  min=   5.815 us  p90=   6.937 us  ≤40 ✓
+  [PASS] G4-2k-reverse n=2000 reverse C 段中位数 5.98 µs ≤ 40 µs（裕量 6.7×）
+  [PASS] G4-2k-all  canonical/已升序/完全逆序三种 n=2000 输入全部 ≤ 40 µs
+
+[G4b] 既有入口 perf1.sort("quick") 端到端（含两次封送，301 轮）
+    perf1.sort canonical  med=  38.871 us  min=  38.420 us  max=  87.515 us（结果正确已在 G1 覆盖）
+    perf1.sort sorted     med=  35.727 us  min=  35.342 us  max= 120.889 us（结果正确已在 G1 覆盖）
+    perf1.sort reverse    med=  35.947 us  min=  35.661 us  max= 144.327 us（结果正确已在 G1 覆盖）
+  [PASS] G4b-e2e-2k-min 旧调用方入口 perf1.sort("quick") 含两次封送的最佳单次 min 均 ≤ 40 µs（封送为 Python/array 整块转换，C 排序段见 G4）
+
+[G5] 1,000,000 条预算 50 ms：C 内核段（fresh 输入，21 轮）
+    canonical  med=   25.605 ms  min=   25.103 ms  p90=   32.916 ms  (25.60 ns/elem) ≤50ms ✓
+  [PASS] G5-1m-canonical n=1,000,000 canonical C 段中位 25.60 ms / 最小 25.10 ms ≤ 50 ms
+    sorted     med=    4.822 ms  min=    4.447 ms  p90=    5.311 ms  (4.82 ns/elem) ≤50ms ✓
+  [PASS] G5-1m-sorted n=1,000,000 sorted C 段中位 4.82 ms / 最小 4.45 ms ≤ 50 ms
+    reverse    med=    4.899 ms  min=    4.488 ms  p90=    5.240 ms  (4.90 ns/elem) ≤50ms ✓
+  [PASS] G5-1m-reverse n=1,000,000 reverse C 段中位 4.90 ms / 最小 4.49 ms ≤ 50 ms
+    rand32     med=   48.227 ms  min=   47.609 ms  p90=   49.077 ms  (48.23 ns/elem) ≤50ms ✓
+    dup100     med=   22.275 ms  min=   21.908 ms  p90=   24.202 ms  (22.27 ns/elem) ≤50ms ✓
+    same       med=    4.636 ms  min=    4.554 ms  p90=    4.740 ms  (4.64 ns/elem) ≤50ms ✓
+  [PASS] G5-1m-required 任务点名的 canonical 规模数据 / 已升序 / 完全逆序在 1M 全部 ≤ 50 ms
+  [PASS] G5-1m-rand-best 宽域随机 1M 最佳单次 47.61 ms ≤ 50 ms（同机 std::sort 同档；高负载下看中位报告）
+
+[G6] 2,000 → 1,000,000 九档逐档扫描（bench/scale_sweep_quick.py，落基准表）
+          2000 | reverse    |     11.88 us |      5.90 us |      5.94 | ✓      | ✓ 达标  (40 us)
+          5000 | canonical  |     94.16 us |     82.82 us |     18.83 | ✓      | —     (—)
+         10000 | canonical  |    248.14 us |    237.79 us |     24.81 | ✓      | —     (—)
+         20000 | canonical  |    511.55 us |    488.37 us |     25.58 | ✓      | —     (—)
+         50000 | canonical  |     1.308 ms |     1.255 ms |     26.15 | ✓      | —     (—)
+        100000 | canonical  |     2.574 ms |     2.512 ms |     25.74 | ✓      | —     (—)
+        200000 | canonical  |     5.131 ms |     5.010 ms |     25.65 | ✓      | —     (—)
+        500000 | canonical  |    12.751 ms |    12.538 ms |     25.50 | ✓      | —     (—)
+       1000000 | canonical  |    25.471 ms |    25.179 ms |     25.47 | ✓      | ✓ 达标  (50 ms)
+       1000000 | sorted     |     4.603 ms |     4.495 ms |      4.60 | ✓      | ✓ 达标  (50 ms)
+       1000000 | reverse    |     4.869 ms |     4.508 ms |      4.87 | ✓      | ✓ 达标  (50 ms)
+    --------------------------------------------------------------------------------------------------------
+    规模基准已写入：/home/ys/feedback/uidreczz28joZwpRxz2/build/quick_bench.db 表 sort_scale_bench
+    规模扫描结果： 全部硬门通过 ✓
+  [PASS] G6-scale-sweep 九档 × anchor 分布全部正确且 2k≤40µs / 1M≤50ms，结果写入 sort_scale_bench
+
+[G7] 服务端批处理 + SQLite 基准表 + HTTP 接口 + 前端页面闭环
+  [PASS] G7-server-loop test_server_quick 38 项 PASS：跑批落 sort_batch、/api/batches|stats|scale、POST /api/sort|scale-sweep、错误码、GET / 仪表盘页面
+
+[附] 事故旧内核 p1_quick_sort_naive vs 新 qf 内核（n=2000 canonical，C 段口径）
+    旧 naive（每层两块 n 等大 malloc）list 路径：med=202.9 us min=198.0 us
+    新 Introsort 缓冲 C 段：                med=8.43 us min=8.17 us
+    同机数量级加速比（旧中位/新中位）≈ 24×；旧内核堆插桩可见每排序数千次分配、峰值约 3× 输入，新内核 0 分配（见 G3）。
+    同一批 n=2000 连排两遍：第一遍 13.57 us，第二遍（缓冲已升序）8.85 us，比值 0.65
+
+====================================================================================================
+验收汇总：19 项门禁断言，0 项失败
+结论：任务书验收条目全部有实测证据通过（两次封送 / 40µs@2k / 50ms@1M /
+      与升序完全一致 / 无输入等大堆临时块 / 额外峰值 0≤输入一成 /
+      有序与逆序达标 / 2k→1M 九档达标 / 服务-数据库-前端闭环可用）。
+====================================================================================================

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """ctypes 绑定：把 C 里的 20 个例程接出来。"""
+import array
 import ctypes
 import os
 import sys
@@ -59,7 +60,25 @@ def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
 
 
+# 平台 C int 必须与 array('i') 的元素宽度一致（Linux 上均为 4 字节）。
+_NATIVE_INT_OK = array.array("i").itemsize == ctypes.sizeof(ctypes.c_int)
+
+
 def sort(kind, seq):
+    """整批排序，list 进 list 出。
+
+    数据路径只有两次批量封送：list -> ``array('i')`` 原生缓冲（封送 1，
+    C 级整块转换）、一次 ``p1_<kind>_sort`` C 原地调用、原生缓冲 -> list
+    （封送 2）。封送次数与条数无关，2,000 条整批也只过两次边界搬运。
+    快排 ``kind="quick"`` 的 C 符号已换成原地零分配的 Introsort 内核
+    （python/quick_lab.py 可直接用同一内核的零拷贝缓冲路径）。
+    """
+    if _NATIVE_INT_OK:
+        a = array.array("i", seq)
+        getattr(_LIB, "p1_%s_sort" % kind)(
+            ctypes.cast(a.buffer_info()[0], _I), len(a))
+        return a.tolist()
+    # 极少见的 int 宽度不一致环境：回退到 ctypes 数组路径（仍为整块传参）。
     a = _arr(seq)
     getattr(_LIB, "p1_%s_sort" % kind)(a, len(seq))
     return list(a)
