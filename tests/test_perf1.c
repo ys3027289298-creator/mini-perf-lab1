@@ -1,7 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include "perf1.h"
+#include "dedup_fast.h"
 
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
@@ -152,6 +154,90 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
+    /* ---- 快速去重：顺序保留 + 复用表 + 原地 ---- */
+    {
+        int du[10] = {1, 1, 2, 2, 3, 1, 1, 4, 4, 4}, do_[10];
+        int expect[4] = {1, 2, 3, 4};
+        size_t m = p1_dedup_fast(du, 10, do_);
+        if (m != 4 || memcmp(do_, expect, sizeof expect) != 0) {
+            printf("dedup_fast: 顺序保留不对 (m=%zu)\n", m); fails++;
+        }
+        if (p1_dedup_fast(NULL, 0, do_) != 0) { printf("dedup_fast: 空输入不对\n"); fails++; }
+
+        /* 负整数 + INT_MIN/INT_MAX，验证哈希转换不丢值 */
+        int edge[6] = {INT32_MIN, INT32_MAX, 0, -1, INT32_MIN, INT32_MAX}, eo[6];
+        int eexpect[4] = {INT32_MIN, INT32_MAX, 0, -1};
+        m = p1_dedup_fast(edge, 6, eo);
+        if (m != 4 || memcmp(eo, eexpect, sizeof eexpect) != 0) {
+            printf("dedup_fast: 边界值不对\n"); fails++;
+        }
+
+        /* 原地去重 */
+        int inplace[10];
+        memcpy(inplace, du, sizeof du);
+        m = p1_dedup_fast(inplace, 10, inplace);
+        if (m != 4 || memcmp(inplace, expect, sizeof expect) != 0) {
+            printf("dedup_fast: 原地去重不对\n"); fails++;
+        }
+
+        /* 复用表：reset 后必须把上批数据忘干净，且跨批顺序正确 */
+        p1_dedup_table *t = p1_dedup_table_new(0);
+        if (!t) { printf("dedup_fast: 建表失败\n"); fails++; }
+        else {
+            int b1[6] = {5, 5, 5, 2, 9, 2}, o1[6];
+            int e1[3] = {5, 2, 9};
+            m = p1_dedup_table_run(t, b1, 6, o1);
+            if (m != 3 || memcmp(o1, e1, sizeof e1) != 0) {
+                printf("dedup_fast: 复用表第一批不对\n"); fails++;
+            }
+            p1_dedup_table_reset(t);
+            int b2[5] = {9, 7, 5, 7, 9}, o2[5];
+            int e2[3] = {9, 7, 5};
+            m = p1_dedup_table_run(t, b2, 5, o2);
+            if (m != 3 || memcmp(o2, e2, sizeof e2) != 0) {
+                printf("dedup_fast: reset 后未清干净\n"); fails++;
+            }
+
+            /* 扩容路径：小容量提示，灌入超过初始负载上限的数据 */
+            p1_dedup_table_reset(t);
+            enum { BIG = 10000 };
+            int *big = (int *)malloc(BIG * sizeof(int));
+            int *bo = (int *)malloc(BIG * sizeof(int));
+            if (!big || !bo) { printf("dedup_fast: 扩容测试分配失败\n"); fails++; }
+            else {
+                for (int i = 0; i < BIG; i++) big[i] = (i * 131) % 4096;
+                m = p1_dedup_table_run(t, big, BIG, bo);
+                if (m != 4096) { printf("dedup_fast: 扩容后条数不对 m=%zu\n", m); fails++; }
+                /* 与稳定参考实现逐元素比对（保留首次出现顺序） */
+                int *ref = (int *)malloc(BIG * sizeof(int));
+                size_t ref_m = p1_stable_dedup(big, BIG, ref);
+                if (m != ref_m || memcmp(bo, ref, m * sizeof(int)) != 0) {
+                    printf("dedup_fast: 扩容后顺序/内容与参考不一致\n"); fails++;
+                }
+                free(ref);
+            }
+            free(big); free(bo);
+            p1_dedup_table_free(t);
+        }
+
+        /* 与慢实现的结果对照：多组随机/重复模式 */
+        srand(1234);
+        for (int trial = 0; trial < 50; trial++) {
+            int k = 1 + (int)(rand() % 500);
+            int *x = (int *)malloc(k * sizeof(int));
+            int *o = (int *)malloc(k * sizeof(int));
+            int *r = (int *)malloc(k * sizeof(int));
+            int span = 1 + (int)(rand() % (k + 10));
+            for (int i = 0; i < k; i++) x[i] = (rand() % span) - span / 2;
+            size_t mf = p1_dedup_fast(x, (size_t)k, o);
+            size_t mr = p1_stable_dedup(x, (size_t)k, r);
+            if (mf != mr || memcmp(o, r, mf * sizeof(int)) != 0) {
+                printf("dedup_fast: 随机对照失败 trial=%d k=%d\n", trial, k); fails++;
+            }
+            free(x); free(o); free(r);
+        }
     }
 
     printf("fails=%d\n", fails);

@@ -9,25 +9,32 @@ endif
 CFLAGS := $(BASE) $(SAN)
 LDFLAGS := $(SAN)
 
+SRCS := $(wildcard src/*.c)
+OBJS := $(patsubst src/%.c,build/$(MODE)/%.o,$(SRCS))
+
 all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1
 
 build/$(MODE):
 	mkdir -p build/$(MODE)
 
-build/$(MODE)/perf1.o: src/perf1.c | build/$(MODE)
+build/$(MODE)/%.o: src/%.c | build/$(MODE)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
-	$(CC) -shared $< $(LDFLAGS) -o $@
+build/$(MODE)/libperf1.so: $(OBJS)
+	$(CC) -shared $(OBJS) $(LDFLAGS) -o $@
 
-build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
-	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
+build/$(MODE)/test_perf1: tests/test_perf1.c $(OBJS) | build/$(MODE)
+	$(CC) $(CFLAGS) $< $(OBJS) $(LDFLAGS) -o $@
 
 test: all
 	./build/$(MODE)/test_perf1
+	python3 tests/test_dedup_fast.py
 
 bench: all
 	python3 bench/bench.py
+
+bench-dedup: all
+	python3 bench/dedup_bench.py
 
 clean:
 	rm -rf build
