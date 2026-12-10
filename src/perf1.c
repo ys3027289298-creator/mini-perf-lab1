@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "p1_merge_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -136,16 +137,11 @@ void p1_top_k(const int *a, size_t n, int *out, size_t k) {
     free(c);
 }
 
+/* 两段有序序列归并：O(na+nb)，不做堆分配，稳定（相等取 a 侧）。
+ * 早先的逐元素插入版是 O(na*nb)，每插一个 b 元素就搬一整段，
+ * 两段各一千条要一百多微秒；这里交给工程级实现。 */
 size_t p1_merge_sorted(const int *a, size_t na, const int *b, size_t nb, int *out) {
-    size_t n = 0;
-    for (size_t i = 0; i < na; i++) out[n++] = a[i];
-    for (size_t j = 0; j < nb; j++) {
-        size_t pos = n;
-        while (pos > 0 && out[pos - 1] > b[j]) { out[pos] = out[pos - 1]; pos--; }
-        out[pos] = b[j];
-        n++;
-    }
-    return n;
+    return p1_merge_pair(a, na, b, nb, out);
 }
 
 /* ---- 去重 ---- */

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两段归并 · 服务端批处理基准</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #1a2028; --line: #2a3340;
+    --text: #e6e9ed; --muted: #8b98a8; --accent: #4c9aff; --good: #36b37e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 24px; font-weight: 600; margin-top: 4px; }
+  .card .v small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #151b23; }
+  tr:last-child td { border-bottom: none; }
+  .bar { height: 6px; border-radius: 3px; background: var(--accent); margin-top: 4px; min-width: 2px; }
+  .ok { color: var(--good); }
+  .err { color: #ff7452; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+           padding: 8px 16px; cursor: pointer; font-size: 13px; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>两段归并 · 服务端批处理基准</h1>
+  <div class="sub">数据来自 <code>GET /batches</code> 与 <code>GET /stats</code>；每批显示并了多少条、合并耗时</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">批次数</div><div class="v" id="s-batches">–</div></div>
+    <div class="card"><div class="k">累计并入条数</div><div class="v" id="s-rows">–</div></div>
+    <div class="card"><div class="k">平均合并耗时</div><div class="v" id="s-avg">–</div></div>
+    <div class="card"><div class="k">最小 / 最大耗时</div><div class="v" id="s-mm" style="font-size:18px">–</div></div>
+  </div>
+
+  <div class="head-row">
+    <strong>最近批次</strong>
+    <button onclick="load()">刷新</button>
+  </div>
+  <table>
+    <thead><tr>
+      <th>批次</th><th>第一段条数</th><th>第二段条数</th><th>本批并入条数</th><th>合并耗时 (µs)</th><th>相对耗时</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="6" style="text-align:center;color:var(--muted)">加载中…</td></tr></tbody>
+  </table>
+  <div class="note">耗时只计服务端 C 侧合并（不含封送）；封送耗时见 /batches 返回的 marshal_in_us / marshal_out_us。</div>
+
+<script>
+async function getJSON(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(path + " -> " + r.status);
+  return r.json();
+}
+function fmt(x, d = 2) { return Number(x).toFixed(d); }
+
+async function load() {
+  try {
+    const [stats, bm] = await Promise.all([getJSON("/stats"), getJSON("/batches?limit=50")]);
+    document.getElementById("s-batches").textContent = stats.batches;
+    document.getElementById("s-rows").textContent = stats.total_rows.toLocaleString();
+    document.getElementById("s-avg").innerHTML = fmt(stats.avg_us) + ' <small>µs</small>';
+    document.getElementById("s-mm").textContent = fmt(stats.min_us) + " / " + fmt(stats.max_us) + " µs";
+
+    const rows = bm.batches;
+    const max = Math.max(...rows.map(b => b.elapsed_us), 1);
+    const tb = document.getElementById("rows");
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">暂无数据</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(b => `
+      <tr>
+        <td>#${b.batch_no}</td>
+        <td>${b.n_a.toLocaleString()}</td>
+        <td>${b.n_b.toLocaleString()}</td>
+        <td>${b.n.toLocaleString()}</td>
+        <td class="${b.elapsed_us <= 10 ? 'ok' : ''}">${fmt(b.elapsed_us)}</td>
+        <td style="min-width:160px"><div class="bar" style="width:${(b.elapsed_us / max * 100).toFixed(1)}%"></div></td>
+      </tr>`).join("");
+  } catch (e) {
+    document.getElementById("rows").innerHTML =
+      `<tr><td colspan="6" class="err">加载失败：${e.message}（确认服务已启动）</td></tr>`;
+  }
+}
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
