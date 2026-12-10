@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "perf1.h"
 
 static int cmp_int(const void *a, const void *b) {
@@ -54,6 +55,54 @@ int main(void) {
     memcpy(work, base, sizeof base);
     p1_partition(work, N, 0, &nl);
     printf("partition nless=%zu\n", nl);
+
+    /* ---- 快分割自检 ---- */
+    {
+        enum { PN = 257 };
+        int pf[PN], orig[PN];
+        unsigned s = 12345u;
+        for (int i = 0; i < PN; i++) {
+            s = s * 1103515245u + 12345u;
+            orig[i] = (int)(s % 201u) - 100;
+        }
+        const int pivots[] = { INT_MIN, -100, -1, 0, 1, 99, INT_MAX };
+        for (size_t t = 0; t < sizeof pivots / sizeof pivots[0]; t++) {
+            int p = pivots[t];
+            memcpy(pf, orig, sizeof pf);
+            size_t want = 0;
+            for (int i = 0; i < PN; i++) want += (orig[i] < p);
+            size_t got = p1_partition_fast(pf, PN, p);
+            if (got != want) { printf("partition_fast 计数不对 p=%d\n", p); fails++; }
+            for (size_t i = 0; i < got; i++) if (pf[i] >= p) { printf("partition_fast 左半不对 p=%d\n", p); fails++; break; }
+            for (size_t i = got; i < PN; i++) if (pf[i] < p) { printf("partition_fast 右半不对 p=%d\n", p); fails++; break; }
+        }
+        /* 空数组与单元素 */
+        if (p1_partition_fast(pf, 0, 0) != 0) { printf("partition_fast 空数组不对\n"); fails++; }
+        int one = 5;
+        if (p1_partition_fast(&one, 1, 5) != 0) { printf("partition_fast 单元素不对\n"); fails++; }
+        /* 批量多行入口 */
+        p1_part_row rows[4];
+        size_t nless[4];
+        int rbuf[4][64];
+        size_t want[4];
+        for (int r = 0; r < 4; r++) {
+            for (int i = 0; i < 64; i++) rbuf[r][i] = (i * 13 + r * 7) % 41 - 20;
+            rows[r].data = rbuf[r];
+            rows[r].n = 64;
+            rows[r].pivot = r * 5 - 10;
+            want[r] = 0;
+            for (int i = 0; i < 64; i++) want[r] += (rbuf[r][i] < rows[r].pivot);
+        }
+        size_t total = p1_partition_rows(rows, 4, nless);
+        size_t wsum = 0;
+        for (int r = 0; r < 4; r++) {
+            wsum += want[r];
+            if (nless[r] != want[r]) { printf("partition_rows 计数不对 r=%d\n", r); fails++; }
+            for (size_t i = 0; i < nless[r]; i++) if (rbuf[r][i] >= rows[r].pivot) { printf("partition_rows 左半不对 r=%d\n", r); fails++; break; }
+            for (size_t i = nless[r]; i < 64; i++) if (rbuf[r][i] < rows[r].pivot) { printf("partition_rows 右半不对 r=%d\n", r); fails++; break; }
+        }
+        if (total != wsum) { printf("partition_rows 总和不对\n"); fails++; }
+    }
 
     /* ---- 第二批自检 ---- */
     {

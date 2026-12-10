@@ -26,6 +26,21 @@ size_t p1_dedup_hash(const int *a, size_t n, int *out);
 
 /* 区间与统计 */
 void   p1_partition(int *a, size_t n, int pivot, size_t *nless);
+
+/* 批处理用的快分割：无分支单趟原地分割，O(n) 时间、O(1) 额外空间、函数内不分配。
+ * 分割后 a[0, 返回) 全部 < pivot，a[返回, n) 全部 >= pivot；
+ * 返回值为小于 pivot 的个数（与逐条判断 a[i] < pivot 的结果一致）。
+ * pivot 取 INT_MIN 时所有元素都 >= pivot，返回值 0。 */
+size_t p1_partition_fast(int *a, size_t n, int pivot);
+/* 批量入口：对 parts 里的每一行原地分割，nless[i] 写回各行小于 pivot 的个数。
+ * 一次跨语言调用处理整批，避免每行各过一次封送。 */
+typedef struct {
+    int   *data;    /* 行数据（原地修改） */
+    size_t n;       /* 行长 */
+    int    pivot;   /* 分割基准 */
+} p1_part_row;
+size_t p1_partition_rows(p1_part_row *rows, size_t nrows, size_t *nless);
+
 void   p1_rotate(int *a, size_t n, size_t k);
 void   p1_shuffle(int *a, size_t n, unsigned seed);
 size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed);
