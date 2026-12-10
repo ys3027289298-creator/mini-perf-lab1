@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """ctypes 绑定：把 C 里的 20 个例程接出来。"""
+import array
 import ctypes
 import os
 import sys
@@ -59,10 +60,26 @@ def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
 
 
+assert array.array("i").itemsize == ctypes.sizeof(ctypes.c_int)
+
+
+def _marshal_in(seq):
+    """封送 1（进）：整批一次性拷进一块 C 缓冲。"""
+    return array.array("i", seq)
+
+
+def _marshal_out(buf):
+    """封送 2（出）：整批一次性拷回 Python 列表。"""
+    return buf.tolist()
+
+
 def sort(kind, seq):
-    a = _arr(seq)
-    getattr(_LIB, "p1_%s_sort" % kind)(a, len(seq))
-    return list(a)
+    if not seq:
+        return []
+    buf = _marshal_in(seq)
+    a = (ctypes.c_int * len(buf)).from_buffer(buf)  # 零拷贝视图，不过封送
+    getattr(_LIB, "p1_%s_sort" % kind)(a, len(buf))
+    return _marshal_out(buf)
 
 
 def search(seq, key):

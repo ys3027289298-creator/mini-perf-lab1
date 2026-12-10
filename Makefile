@@ -9,7 +9,7 @@ endif
 CFLAGS := $(BASE) $(SAN)
 LDFLAGS := $(SAN)
 
-all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1
+all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1 build/$(MODE)/test_merge_alloc
 
 build/$(MODE):
 	mkdir -p build/$(MODE)
@@ -23,8 +23,12 @@ build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
 build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
 	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
 
+build/$(MODE)/test_merge_alloc: tests/test_merge_alloc.c build/$(MODE)/perf1.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -Wl,--wrap=malloc -Wl,--wrap=free -o $@
+
 test: all
 	./build/$(MODE)/test_perf1
+	./build/$(MODE)/test_merge_alloc
 
 bench: all
 	python3 bench/bench.py

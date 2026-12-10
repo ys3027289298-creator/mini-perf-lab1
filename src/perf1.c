@@ -26,22 +26,50 @@ void p1_selection_sort(int *a, size_t n) {
     }
 }
 
-/* 归并：每次合并都 malloc 一块新缓冲，不复用 */
-static void merge_rec(int *a, size_t n) {
+/* 归并：自底向上，整次排序只 malloc 一块与输入等大的缓冲。
+ * 先把数组按 RUN 长小段原地插排成有序 run，再自底向上合并，
+ * 源/目的两缓冲来回倒（ping-pong），奇数趟时结果落在 tmp 里，
+ * 最后统一拷回一次。合并内层写成无条件跳转形式，避免随机数据
+ * 上的分支预测失败。任意时刻只有 tmp 这一块额外缓冲。 */
+#define P1_MERGE_RUN 32
+
+static void p1_isort_run(int *a, size_t n) {
+    for (size_t i = 1; i < n; i++) {
+        int v = a[i]; size_t j = i;
+        while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; }
+        a[j] = v;
+    }
+}
+
+void p1_merge_sort(int *a, size_t n) {
     if (n < 2) return;
-    size_t h = n / 2;
-    merge_rec(a, h);
-    merge_rec(a + h, n - h);
     int *tmp = (int *)malloc(n * sizeof(int));
     if (!tmp) return;
-    size_t i = 0, j = h, k = 0;
-    while (i < h && j < n) tmp[k++] = (a[i] <= a[j]) ? a[i++] : a[j++];
-    while (i < h) tmp[k++] = a[i++];
-    while (j < n) tmp[k++] = a[j++];
-    memcpy(a, tmp, n * sizeof(int));
+    for (size_t lo = 0; lo < n; lo += P1_MERGE_RUN) {
+        size_t hi = lo + P1_MERGE_RUN; if (hi > n) hi = n;
+        p1_isort_run(a + lo, hi - lo);
+    }
+    int *src = a, *dst = tmp;
+    for (size_t w = P1_MERGE_RUN; w < n; w <<= 1) {
+        for (size_t lo = 0; lo < n; lo += 2 * w) {
+            size_t mid = lo + w;   if (mid > n) mid = n;
+            size_t hi  = lo + 2 * w; if (hi  > n) hi  = n;
+            size_t i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) {
+                int x = src[i], y = src[j];
+                int take = (x <= y);
+                dst[k++] = take ? x : y;
+                i += (size_t)take;
+                j += (size_t)!take;
+            }
+            while (i < mid) dst[k++] = src[i++];
+            while (j < hi)  dst[k++] = src[j++];
+        }
+        int *t = src; src = dst; dst = t;
+    }
+    if (src != a) memcpy(a, src, n * sizeof(int));
     free(tmp);
 }
-void p1_merge_sort(int *a, size_t n) { merge_rec(a, n); }
 
 /* 快排：每层都 malloc 两个数组，分割完再拷回 */
 static void quick_rec(int *a, size_t n) {
