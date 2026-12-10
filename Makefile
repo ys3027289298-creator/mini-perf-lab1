@@ -9,7 +9,7 @@ endif
 CFLAGS := $(BASE) $(SAN)
 LDFLAGS := $(SAN)
 
-all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1
+all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1 build/$(MODE)/test_fast build/$(MODE)/bench_heap
 
 build/$(MODE):
 	mkdir -p build/$(MODE)
@@ -17,17 +17,29 @@ build/$(MODE):
 build/$(MODE)/perf1.o: src/perf1.c | build/$(MODE)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
-	$(CC) -shared $< $(LDFLAGS) -o $@
+build/$(MODE)/perf1_fast.o: src/perf1_fast.c include/perf1_fast.h | build/$(MODE)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o build/$(MODE)/perf1_fast.o
+	$(CC) -shared $^ $(LDFLAGS) -o $@
 
 build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
 	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
 
+build/$(MODE)/test_fast: tests/test_fast.c build/$(MODE)/perf1_fast.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1_fast.o $(LDFLAGS) -o $@
+
+build/$(MODE)/bench_heap: bench/bench_heap.c build/$(MODE)/perf1_fast.o | build/$(MODE)
+	$(CC) $(CFLAGS) -Iinclude $< build/$(MODE)/perf1_fast.o $(LDFLAGS) -ldl -o $@
+
 test: all
 	./build/$(MODE)/test_perf1
+	./build/$(MODE)/test_fast
+	python3 -I tests/test_sort_py.py
 
 bench: all
-	python3 bench/bench.py
+	./build/$(MODE)/bench_heap
+	python3 -I bench/bench_sort.py
 
 clean:
 	rm -rf build
