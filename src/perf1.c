@@ -1,6 +1,8 @@
 #include "perf1.h"
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <stdint.h>
 
 /* ---- 排序：全部故意写成最笨的版本 ---- */
 
@@ -148,26 +150,110 @@ size_t p1_merge_sorted(const int *a, size_t na, const int *b, size_t nb, int *ou
     return n;
 }
 
-/* ---- 去重 ---- */
+/* ---- 去重 ----
+ * 旧实现每来一个元素就线性重扫一遍已产出结果，是 O(n^2)：n 翻倍耗时变
+ * 四倍（全唯一输入时 2000 条就要扫两百万次）。这里换成开放寻址哈希表
+ * （线性探测），期望 O(n)，严格保持首次出现顺序。
+ *
+ * 堆约束：辅助堆 <= 输入的 30%（输入 n 个 int 共 4n 字节，预算 1.2n
+ * 字节）。存值的哈希表每个槽要一个 int，若整张表额外 malloc，仅 n 槽
+ * 就吃掉 100% 预算。因此把表拆成两段：
+ *   主表 n 槽直接建在调用方给的 out[n] 上——输出缓冲不计辅助占用；
+ *   溢出段 spill 额外申请 n/4 个 int（n 字节 = 输入的 25%）；
+ *   另开 n 位“首次出现”位图（n/8 字节 = 3.1%）。
+ * 合计辅助堆 28.1%，虚拟总槽 1.25n，负载因子 0.8。
+ *
+ * 两遍扫描，状态互不重叠，杜绝原地压缩的别名/驱逐问题：
+ *   阶段1：out+spill 当值哈希表，位图标记每个下标是否首次出现；
+ *   阶段2：哈希表不再使用，只按位图把首次出现值顺序写回 out 前部。
+ * 全唯一时插入 n 个 distinct 进 1.25n 槽，永不填满；探测带步数上限，
+ * 任何输入分布都不会死循环或丢数据。
+ */
 
-size_t p1_dedup_sorted(const int *a, size_t n, int *out) {
-    size_t m = 0;
+#define P1_EMPTY_SLOT INT_MIN   /* 空槽标记，真正的 INT_MIN 用标量单独处理 */
+#define P1_SPILL_DIV  4u        /* spill 槽数 = n/4，辅助堆占输入 25% */
+
+static uint32_t p1_hash32(uint32_t x) {
+    /* 低乘哈希（lowbias32 风格）：比三轮 splitmix 便宜，任意 int 分布
+     * （含顺序键、低基数）都能充分打散，不会塌成同一条探测链。 */
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return x;
+}
+
+/* 通用保序去重：辅助堆 = n/4 个 int + n 位（约输入的 28%），期望 O(n) */
+static size_t p1_dedup_impl(const int *a, size_t n, int *out) {
+    if (n == 0) return 0;
+    if (n == 1) { out[0] = a[0]; return 1; }   /* 单元素必然只留一个 */
+
+    size_t k = n / P1_SPILL_DIV;               /* 溢出段槽数，n>=2 时 k>=0 */
+    if (k == 0) k = 1;                         /* 保证 total>1，取模永不除零 */
+    size_t total = n + k;                      /* 虚拟总槽，负载 n/total<=0.8 */
+    size_t nbytes = (n >> 3) + 1;              /* 首次出现位图，n 位 */
+
+    /* 单次分配：spill 的 k 个 int 后接位图（按 8 字节对齐），只 malloc 一次 */
+    size_t sp_bytes = k * sizeof(int);
+    size_t fb_off = (sp_bytes + 7) & ~(size_t)7;
+    unsigned char *block = (unsigned char *)malloc(fb_off + nbytes + 1);
+    if (!block) return 0;
+    int *spill = (int *)block;
+    unsigned char *first = block + fb_off;
+
+    for (size_t i = 0; i < n; i++) out[i] = P1_EMPTY_SLOT;
+    for (size_t i = 0; i < k; i++) spill[i] = P1_EMPTY_SLOT;
+    memset(first, 0, nbytes);
+
+    int min_seen = 0;                          /* INT_MIN 不走哈希表 */
     for (size_t i = 0; i < n; i++) {
-        int seen = 0;
-        for (size_t j = 0; j < m; j++) if (out[j] == a[i]) { seen = 1; break; }
-        if (!seen) out[m++] = a[i];
+        int key = a[i];
+        if (key == P1_EMPTY_SLOT) {
+            if (!min_seen) {
+                min_seen = 1;
+                first[i >> 3] |= (unsigned char)(1u << (i & 7));
+            }
+            continue;
+        }
+        /* 逻辑地址 [0,total)：<n 落在主表 out，否则落在 spill */
+        size_t pos = (size_t)p1_hash32((uint32_t)key) % total;
+        size_t guard = 0;                      /* 负载 0.8，正常几步即止 */
+        int cur = pos < n ? out[pos] : spill[pos - n];
+        while (cur != P1_EMPTY_SLOT && cur != key && guard < total) {
+            if (++pos == total) pos = 0;
+            guard++;
+            cur = pos < n ? out[pos] : spill[pos - n];
+        }
+        if (cur == P1_EMPTY_SLOT) {            /* 首次出现 */
+            if (pos < n) out[pos] = key; else spill[pos - n] = key;
+            first[i >> 3] |= (unsigned char)(1u << (i & 7));
+        }
     }
+
+    /* 阶段2：哈希表使命结束，按位图把首次出现值顺序压缩到 out 前部 */
+    size_t m = 0;
+    for (size_t i = 0; i < n; i++)
+        if ((first[i >> 3] >> (i & 7)) & 1u)
+            out[m++] = a[i];
+
+    free(block);
     return m;
 }
 
-size_t p1_dedup_hash(const int *a, size_t n, int *out) {
+/* 已排序输入：相邻比较即可，线性时间且零辅助堆 */
+size_t p1_dedup_sorted(const int *a, size_t n, int *out) {
+    if (n == 0) return 0;
     size_t m = 0;
-    for (size_t i = 0; i < n; i++) {
-        int seen = 0;
-        for (size_t j = 0; j < i; j++) if (a[j] == a[i]) { seen = 1; break; }
-        if (!seen) out[m++] = a[i];
-    }
+    out[m++] = a[0];
+    for (size_t i = 1; i < n; i++)
+        if (a[i] != out[m - 1]) out[m++] = a[i];
     return m;
+}
+
+/* 任意输入的保序去重，期望 O(n)，辅助堆约为输入的 28% */
+size_t p1_dedup_hash(const int *a, size_t n, int *out) {
+    return p1_dedup_impl(a, n, out);
 }
 
 /* ---- 区间与统计 ---- */
@@ -648,13 +734,7 @@ int p1_is_sorted(const int *a, size_t n) {
 }
 
 size_t p1_stable_dedup(const int *a, size_t n, int *out) {
-    size_t m = 0;
-    for (size_t i = 0; i < n; i++) {
-        size_t j = 0;
-        for (; j < m; j++) if (out[j] == a[i]) break;
-        if (j == m) out[m++] = a[i];
-    }
-    return m;
+    return p1_dedup_impl(a, n, out);
 }
 
 size_t p1_move_zeroes(int *a, size_t n) {

@@ -82,7 +82,9 @@ def top_k(seq, k):
     return list(out)
 
 
-def dedup(seq, kind="sorted"):
+def dedup(seq, kind="hash"):
+    # 整批一次 ctypes 调用：输入数组进、结果数组出，共两次封送，不逐条跨边界。
+    # hash 为 O(n) 保序去重，任意输入可用；sorted 仅在输入已排序时更快（零辅助堆）。
     a = _arr(seq)
     out = (ctypes.c_int * len(seq))()
     n = (_LIB.p1_dedup_sorted if kind == "sorted" else _LIB.p1_dedup_hash)(a, len(seq), out)
