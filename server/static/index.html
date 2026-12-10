@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>批处理排序基准台 · fsort</title>
+<style>
+  :root { color-scheme: light; }
+  .viz-root {
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-1-soft: #cde2fb;
+    --good: #0ca30c;
+    --good-text: #006300;
+    --critical: #d03b3b;
+    --warn: #b7791f;
+    --chip: #f0efec;
+    --hover: rgba(42,120,214,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    .viz-root {
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-1-soft: #1c3a5e;
+      --good: #0ca30c;
+      --good-text: #4cc94c;
+      --critical: #e66767;
+      --warn: #fab219;
+      --chip: #262624;
+      --hover: rgba(57,135,229,0.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; }
+  header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  .sub { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface-1);
+    border-radius: 999px; padding: 5px 12px; font-size: 12.5px;
+    color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+  .dot.ok { background: var(--good); } .dot.bad { background: var(--critical); }
+  .dot.run { background: var(--series-1); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; font-weight: 700; }
+  .card .hint { color: var(--text-muted); font-size: 12.5px; margin: 0 0 14px; }
+  .points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .points { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .points { grid-template-columns: 1fr; } }
+  .point { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    background: var(--page); position: relative; }
+  .point .n { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+  .point .time { font-size: 24px; font-weight: 700; margin: 2px 0 0;
+    font-variant-numeric: tabular-nums; }
+  .point .time small { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .point .limit { font-size: 12px; color: var(--text-muted); }
+  .metrics { margin-top: 8px; display: grid; gap: 3px; font-size: 12.5px;
+    color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .metrics b { color: var(--text-primary); font-weight: 600; }
+  .pill { position: absolute; top: 10px; right: 12px; font-size: 11.5px; font-weight: 700;
+    padding: 2px 9px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: center; }
+  .pill.pass { color: var(--good-text); background: color-mix(in srgb, var(--good) 14%, transparent); }
+  .pill.fail { color: var(--critical); background: color-mix(in srgb, var(--critical) 14%, transparent); }
+  .pill.na { color: var(--text-muted); background: var(--chip); }
+  .budget { height: 5px; border-radius: 3px; background: var(--chip); margin-top: 10px; overflow: hidden; }
+  .budget > i { display: block; height: 100%; border-radius: 3px; background: var(--series-1); }
+  .budget > i.over { background: var(--critical); }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+  .chart-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 6px;
+    background: var(--surface-1); position: relative; }
+  .chart-box h3 { margin: 2px 0 0; font-size: 13.5px; }
+  .chart-box p { margin: 0 0 4px; font-size: 11.5px; color: var(--text-muted); }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .bar { cursor: pointer; }
+  .bar:hover { fill: var(--series-1); }
+  .tip { position: absolute; pointer-events: none; background: #0b0b0b; color: #fff;
+    font-size: 12px; padding: 6px 9px; border-radius: 7px; white-space: nowrap;
+    opacity: 0; transform: translate(-50%, -110%); z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  @media (prefers-color-scheme: dark) { .tip { background: #f0efec; color: #0b0b0b; } }
+  form.trial { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  label.fld { display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  select, input[type=number] {
+    font: inherit; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--baseline); border-radius: 8px; padding: 7px 10px; min-width: 132px;
+  }
+  button.primary { font: inherit; font-weight: 700; color: #fff; background: var(--series-1);
+    border: none; border-radius: 8px; padding: 9px 18px; cursor: pointer; }
+  button.primary:disabled { opacity: .55; cursor: wait; }
+  button.ghost { font: inherit; color: var(--text-secondary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .result-strip { margin-top: 12px; font-size: 13px; display: none; flex-wrap: wrap; gap: 8px 18px;
+    padding: 10px 14px; border-radius: 9px; background: var(--chip); font-variant-numeric: tabular-nums; }
+  .result-strip.show { display: flex; }
+  .result-strip b { color: var(--text-primary); }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; font-size: 12.5px;
+    font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; white-space: nowrap;
+    border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2),
+  th:nth-child(3), td:nth-child(3), th:nth-child(4), td:nth-child(4) { text-align: left; }
+  thead th { position: sticky; top: 0; background: var(--chip); color: var(--text-secondary);
+    font-weight: 600; font-size: 12px; z-index: 1; }
+  tbody tr:hover { background: var(--hover); }
+  tbody tr:last-child td { border-bottom: none; }
+  .src { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border);
+    color: var(--text-secondary); }
+  .src.acceptance { color: var(--good-text); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+  .ok-ico { color: var(--good-text); font-weight: 700; }
+  .bad-ico { color: var(--critical); font-weight: 700; }
+  .empty { padding: 26px; text-align: center; color: var(--text-muted); }
+  footer { color: var(--text-muted); font-size: 12px; margin-top: 8px; line-height: 1.8; }
+  code { background: var(--chip); padding: 1px 6px; border-radius: 5px; font-size: 11.5px; }
+  .legend-note { font-size: 11.5px; color: var(--text-muted); margin-top: 8px; }
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>批处理排序基准台 · fsort</h1>
+      <div class="sub">服务端批处理路径：int32 整批排序 · 两次批量封送 · 比较次数落 SQLite 基准表</div>
+    </div>
+    <div class="badges">
+      <span class="badge"><span id="health-dot" class="dot run"></span><span id="health-text">连接中…</span></span>
+      <span class="badge" id="kernel-badge">kernel: —</span>
+      <span class="badge"><span id="acc-dot" class="dot"></span><span id="acc-text">验收报告未加载</span></span>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>四点规模门禁（2k / 20k / 200k / 1M）</h2>
+    <p class="hint">数据来自 <code>artifacts/sort_acceptance.json</code>：每点取六种形态最佳样本中的最差值；比较次数为 C 侧计数比较器真实读数；堆占用为 malloc 插桩窗口实测。</p>
+    <div class="points" id="points"><div class="empty">加载验收结果…</div></div>
+    <div class="charts" style="margin-top:16px">
+      <div class="chart-box">
+        <h3>每元素排序耗时（最差形态，ns/条）</h3>
+        <p>四点均为线性量级；2k 与 1M 的绝对时限见卡片</p>
+        <div id="chart-ns"></div>
+        <div class="tip" id="tip-ns"></div>
+      </div>
+      <div class="chart-box">
+        <h3>最大比较次数 / 条数（上限 20）</h3>
+        <p>生产内核 = 有序探测 + 原地 MSD 基数；值比较仅来自探测与小桶插入</p>
+        <div id="chart-cmp"></div>
+        <div class="tip" id="tip-cmp"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>在线试一批（POST /api/sort，实时落库）</h2>
+    <p class="hint">浏览器按所选形态生成 int32 批次，经接口走 list→array（封送 1）→ C 排序 → list（封送 2）；小批次服务端会独立与 sorted 核对。</p>
+    <form class="trial" id="trial-form">
+      <label class="fld">规模 n
+        <select id="f-n">
+          <option value="2000" selected>2,000</option>
+          <option value="20000">20,000</option>
+          <option value="200000">200,000</option>
+          <option value="1000000">1,000,000</option>
+        </select>
+      </label>
+      <label class="fld">数据形态
+        <select id="f-pat">
+          <option value="mod37">mod37（题面 (i*37)%1000）</option>
+          <option value="rand32">rand32（全 int32 随机）</option>
+          <option value="rand1k">rand1k（千值高重复）</option>
+          <option value="sorted">sorted（已有序）</option>
+          <option value="reverse">reverse（完全逆序）</option>
+          <option value="nearly">nearly（近有序）</option>
+        </select>
+      </label>
+      <button class="primary" id="submit-btn" type="submit">生成并排序</button>
+      <button class="ghost" type="button" id="refresh-btn">刷新表格</button>
+    </form>
+    <div class="result-strip" id="result-strip"></div>
+  </section>
+
+  <section class="card">
+    <h2>每批耗时与比较基准表（sort_batches）</h2>
+    <p class="hint">最近 200 条；<code>acceptance</code> 为验收矩阵播种的基准点，<code>server</code> 为接口实时批次。每 5 秒自动刷新。</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>#</th><th>时间</th><th>来源</th><th>n</th><th>形态</th><th>内核</th>
+          <th>比较次数</th><th>比较/n</th><th>排序耗时</th><th>整批总耗时</th>
+          <th>封送进</th><th>封送出</th><th>封送次数</th><th>额外堆(B)</th><th>正确</th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="15" class="empty">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="legend-note">耗时单位自动切换 µs / ms；“排序耗时”只覆盖 C 内核调用段（前端看每批用了多久的主口径），封送进/出为两次批量边界搬运。</div>
+  </section>
+
+  <footer>
+    构建与验收：<code>make</code> 构建 · <code>make test</code> C 自检+堆检查 · <code>make accept</code> 跑逐条验收并写 <code>data/sort_baseline.db</code> 与 <code>artifacts/sort_acceptance.json</code><br>
+    启动看板：<code>python3 server/app.py --port 8765</code> 后打开 <code>http://127.0.0.1:8765/</code>；一键门禁：<code>./verify.sh</code>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmtInt = (v) => (v == null ? "—" : Number(v).toLocaleString("en-US"));
+function fmtUs(v) {
+  if (v == null) return "—";
+  if (v >= 1000) return (v / 1000).toFixed(2) + " ms";
+  if (v >= 100) return v.toFixed(1) + " µs";
+  return v.toFixed(2) + " µs";
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+/* ---------- 迷你 SVG 柱状图（单系列 + 参考线 + hover tooltip） ---------- */
+function renderBars(hostId, tipId, items, opts) {
+  const host = $(hostId), tip = $(tipId);
+  host.innerHTML = "";
+  const W = 720, H = 236, padL = 52, padR = 14, padT = 30, padB = 38;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const ref = opts.refLine || null;
+  let maxV = Math.max(...items.map(i => i.value), ref ? ref.value : 0) * 1.12;
+  const y = v => padT + plotH - (v / maxV) * plotH;
+  const baseY = padT + plotH;
+  const band = plotW / items.length;
+  const bw = Math.min(58, band * 0.56);
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "chart-svg");
+  // 网格 + y 刻度（4 档）
+  for (let g = 0; g <= 4; g++) {
+    const gv = maxV * g / 4, gy = y(gv);
+    const ln = document.createElementNS(svgNS, "line");
+    ln.setAttribute("x1", padL); ln.setAttribute("x2", W - padR);
+    ln.setAttribute("y1", gy); ln.setAttribute("y2", gy);
+    ln.setAttribute("stroke", g === 0 ? "var(--baseline)" : "var(--grid)");
+    ln.setAttribute("stroke-width", g === 0 ? 1.2 : 1);
+    svg.appendChild(ln);
+    const t = document.createElementNS(svgNS, "text");
+    t.setAttribute("x", padL - 8); t.setAttribute("y", gy + 4);
+    t.setAttribute("text-anchor", "end"); t.setAttribute("font-size", "11");
+    t.setAttribute("fill", "var(--text-muted)");
+    t.textContent = opts.tickFmt ? opts.tickFmt(gv) : Math.round(gv);
+    svg.appendChild(t);
+  }
+  if (ref) {
+    const ry = y(ref.value);
+    const rl = document.createElementNS(svgNS, "line");
+    rl.setAttribute("x1", padL); rl.setAttribute("x2", W - padR);
+    rl.setAttribute("y1", ry); rl.setAttribute("y2", ry);
+    rl.setAttribute("stroke", "var(--critical)");
+    rl.setAttribute("stroke-width", 1.6); rl.setAttribute("stroke-dasharray", "6 4");
+    svg.appendChild(rl);
+    const rt = document.createElementNS(svgNS, "text");
+    rt.setAttribute("x", W - padR); rt.setAttribute("y", ry - 6);
+    rt.setAttribute("text-anchor", "end"); rt.setAttribute("font-size", "11.5");
+    rt.setAttribute("font-weight", "700"); rt.setAttribute("fill", "var(--critical)");
+    rt.textContent = ref.label;
+    svg.appendChild(rt);
+  }
+  items.forEach((it, idx) => {
+    const cx = padL + band * idx + band / 2;
+    const bx = cx - bw / 2, by = y(it.value), bh = baseY - by;
+    const r = document.createElementNS(svgNS, "rect");
+    r.setAttribute("x", bx); r.setAttribute("y", by);
+    r.setAttribute("width", bw); r.setAttribute("height", Math.max(1, bh));
+    r.setAttribute("rx", 4); r.setAttribute("class", "bar");
+    r.setAttribute("fill", it.over ? "var(--critical)" : "var(--series-1)");
+    svg.appendChild(r);
+    const vl = document.createElementNS(svgNS, "text");
+    vl.setAttribute("x", cx); vl.setAttribute("y", by - 6);
+    vl.setAttribute("text-anchor", "middle"); vl.setAttribute("font-size", "11.5");
+    vl.setAttribute("font-weight", "700"); vl.setAttribute("fill", "var(--text-primary)");
+    vl.textContent = it.label;
+    svg.appendChild(vl);
+    const xl = document.createElementNS(svgNS, "text");
+    xl.setAttribute("x", cx); xl.setAttribute("y", baseY + 20);
+    xl.setAttribute("text-anchor", "middle"); xl.setAttribute("font-size", "12");
+    xl.setAttribute("fill", "var(--text-secondary)");
+    xl.textContent = it.xlabel;
+    svg.appendChild(xl);
+    const showTip = (ev) => {
+      tip.textContent = it.tip; tip.style.opacity = "1";
+      const box = host.getBoundingClientRect();
+      tip.style.left = (ev.clientX - box.left) + "px";
+      tip.style.top = (ev.clientY - box.top) + "px";
+    };
+    r.addEventListener("mouseenter", showTip);
+    r.addEventListener("mousemove", showTip);
+    r.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+  });
+  host.appendChild(svg);
+}
+
+/* ---------- 门禁卡片 + 图表 ---------- */
+function renderSummary(s) {
+  $("kernel-badge").textContent = "kernel: " + (s.kernel || "—");
+  const rep = s.acceptance_report;
+  const accDot = $("acc-dot"), accText = $("acc-text");
+  if (s.acceptance_file_all_pass === true || rep?.all_pass === true) {
+    accDot.className = "dot ok"; accText.textContent = "验收：全部通过";
+  } else if (rep) {
+    accDot.className = "dot bad"; accText.textContent = "验收：存在失败项";
+  } else {
+    accDot.className = "dot"; accText.textContent = "验收报告未生成（make accept）";
+  }
+  const healthDot = $("health-dot"), healthText = $("health-text");
+  healthDot.className = "dot ok"; healthText.textContent = "服务正常";
+
+  const points = rep?.points || [];
+  const box = $("points");
+  if (!points.length) {
+    box.innerHTML = '<div class="empty">尚未运行 <code>make accept</code>，四点门禁数据将出现在这里。</div>';
+    $("chart-ns").innerHTML = ""; $("chart-cmp").innerHTML = "";
+    return;
+  }
+  box.innerHTML = points.map(p => {
+    const limitTxt = p.time_limit_us != null
+      ? `时限 ≤ ${fmtUs(p.time_limit_us)}`
+      : (p.time_limit_ms != null ? `时限 ≤ ${p.time_limit_ms} ms` : "中点规模（比较/堆门禁）");
+    const budgetPct = p.time_limit_us != null
+      ? Math.min(100, p.worst_best_us / p.time_limit_us * 100)
+      : (p.time_limit_ms != null ? Math.min(100, (p.worst_best_us / 1000) / p.time_limit_ms * 100) : 0);
+    const over = p.time_pass === false;
+    const pill = p.pass
+      ? '<span class="pill pass">✓ 达标</span>'
+      : '<span class="pill fail">✕ 未达标</span>';
+    return `<div class="point">
+      ${pill}
+      <div class="n">${fmtInt(p.n)} 条</div>
+      <div class="time">${fmtUs(p.worst_best_us)}</div>
+      <div class="limit">最差形态最佳样本 · ${limitTxt}</div>
+      ${p.time_limit_any ? `<div class="budget"><i class="${over ? "over" : ""}" style="width:${budgetPct.toFixed(1)}%"></i></div>` : ""}
+      <div class="metrics">
+        <span>最大比较/n：<b>${p.max_cmp_per_n.toFixed(2)}</b> / 20 ${p.cmp_pass ? "✓" : "✕"}</span>
+        <span>辅助堆/输入：<b>${(p.max_heap_ratio * 100).toFixed(2)}%</b> / 10% ${p.heap_pass ? "✓" : "✕"}</span>
+        <span>封送次数/批：<b>${p.marshal_crossings}</b>（1 次 C 入口）${p.marshal_pass ? "✓" : "✕"}</span>
+        <span>逐值一致：<b>${p.correct_pass ? "通过" : "失败"}</b></span>
+      </div>
+    </div>`;
+  }).join("");
+
+  renderBars("chart-ns", "tip-ns", points.map(p => ({
+    xlabel: p.label || (p.n >= 1e6 ? "1M" : p.n >= 1e3 ? (p.n / 1e3) + "k" : String(p.n)),
+    value: p.worst_ns_per_item,
+    label: p.worst_ns_per_item.toFixed(1),
+    tip: `${fmtInt(p.n)} 条 · 最差形态 ${p.worst_pattern}<br>最佳 ${fmtUs(p.worst_best_us)}，摊每条 ${p.worst_ns_per_item.toFixed(2)} ns`,
+  })), { tickFmt: v => v.toFixed(0) });
+
+  renderBars("chart-cmp", "tip-cmp", points.map(p => ({
+    xlabel: p.label || (p.n >= 1e6 ? "1M" : p.n >= 1e3 ? (p.n / 1e3) + "k" : String(p.n)),
+    value: p.max_cmp_per_n,
+    label: p.max_cmp_per_n.toFixed(2),
+    over: p.max_cmp_per_n > 20,
+    tip: `${fmtInt(p.n)} 条 · 最大比较/n=${p.max_cmp_per_n.toFixed(2)}（形态 ${p.max_cmp_pattern}）<br>上限 20n`,
+  })), { refLine: { value: 20, label: "上限 20n" }, tickFmt: v => v.toFixed(0) });
+}
+
+/* ---------- 批次表 ---------- */
+function renderBatches(rows) {
+  const tb = $("rows");
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="15" class="empty">基准表暂无记录：运行 <code>make accept</code> 播种，或在上方试一批。</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(r => {
+    const ok = Number(r.correct) === 1;
+    return `<tr>
+      <td>${r.id}</td>
+      <td>${esc(r.ts)}</td>
+      <td><span class="src ${esc(r.source)}">${esc(r.source)}</span></td>
+      <td>${fmtInt(r.n)}</td>
+      <td>${esc(r.pattern || "—")}</td>
+      <td title="${esc(r.algorithm)}">${esc((r.algorithm || "").split(" ")[0])}</td>
+      <td>${fmtInt(r.comparisons)}</td>
+      <td>${Number(r.cmp_per_n || 0).toFixed(2)}</td>
+      <td><b>${fmtUs(r.sort_us)}</b></td>
+      <td>${fmtUs(r.total_us)}</td>
+      <td>${r.marshal_in_us == null ? "—" : Number(r.marshal_in_us).toFixed(1) + " µs"}</td>
+      <td>${r.marshal_out_us == null ? "—" : Number(r.marshal_out_us).toFixed(1) + " µs"}</td>
+      <td>${r.marshal_crossings ?? "—"}</td>
+      <td>${fmtInt(r.heap_extra_bytes)}</td>
+      <td>${ok ? '<span class="ok-ico">✓</span>' : '<span class="bad-ico">✕</span>'}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function getJson(url) {
+  const resp = await fetch(url, { cache: "no-store" });
+  if (!resp.ok) throw new Error(url + " -> " + resp.status);
+  return resp.json();
+}
+async function loadSummary() {
+  try { renderSummary(await getJson("/api/summary")); }
+  catch (e) { $("health-text").textContent = "接口不可用"; $("health-dot").className = "dot bad"; }
+}
+async function loadBatches() {
+  try { renderBatches((await getJson("/api/batches?limit=200")).batches); }
+  catch (e) { /* 表格保留旧内容 */ }
+}
+
+/* ---------- 在线试批（浏览器端生成同口径数据） ---------- */
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function genData(n, pat) {
+  const a = new Array(n);
+  if (pat === "mod37") { for (let i = 0; i < n; i++) a[i] = (i * 37) % 1000; return a; }
+  if (pat === "sorted") { for (let i = 0; i < n; i++) a[i] = i; return a; }
+  if (pat === "reverse") { for (let i = 0; i < n; i++) a[i] = n - 1 - i; return a; }
+  const rng = mulberry32(20261211 + n);
+  if (pat === "rand32") { for (let i = 0; i < n; i++) a[i] = (rng() * 4294967296) | 0; return a; }
+  if (pat === "rand1k") { for (let i = 0; i < n; i++) a[i] = Math.floor(rng() * 1000); return a; }
+  for (let i = 0; i < n; i++) a[i] = i;
+  const sw = Math.max(1, Math.floor(n / 100));
+  for (let k = 0; k < sw; k++) {
+    const i = Math.floor(rng() * n), j = Math.floor(rng() * n);
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+$("trial-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("submit-btn"), strip = $("result-strip");
+  const n = parseInt($("f-n").value, 10), pat = $("f-pat").value;
+  btn.disabled = true; btn.textContent = "排序中…";
+  strip.className = "result-strip show";
+  strip.innerHTML = `<span>正在生成 ${fmtInt(n)} 条 ${esc(pat)} 并提交…</span>`;
+  try {
+    const data = genData(n, pat);
+    const resp = await fetch("/api/sort", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data, pattern: "web-" + pat, return_result: false }),
+    });
+    const r = await resp.json();
+    if (!resp.ok) throw new Error(r.error || resp.status);
+    strip.innerHTML =
+      `<span>批次 #<b>${r.id}</b>（${esc(r.source || "server")}）</span>` +
+      `<span>n=<b>${fmtInt(r.n)}</b></span>` +
+      `<span>排序耗时 <b>${fmtUs(r.sort_us)}</b></span>` +
+      `<span>整批总耗时 <b>${fmtUs(r.total_us)}</b></span>` +
+      `<span>比较 <b>${fmtInt(r.comparisons)}</b>（${Number(r.cmp_per_n).toFixed(2)}/条）</span>` +
+      `<span>封送 <b>${r.marshal_crossings}</b> 次（进 ${Number(r.marshal_in_us).toFixed(1)}µs / 出 ${Number(r.marshal_out_us).toFixed(1)}µs）</span>` +
+      `<span>正确性 <b class="${r.correct ? "ok-ico" : "bad-ico"}">${r.correct ? "✓ 与 sorted 一致" : "✕"}</b></span>` +
+      `<span>首 5：${(r.preview_first || []).map(esc).join(", ")}</span>`;
+    await Promise.all([loadBatches(), loadSummary()]);
+  } catch (e) {
+    strip.innerHTML = `<span class="bad-ico">提交失败：${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "生成并排序";
+  }
+});
+$("refresh-btn").addEventListener("click", () => { loadBatches(); loadSummary(); });
+
+loadSummary();
+loadBatches();
+setInterval(() => { if (!document.hidden) { loadBatches(); loadSummary(); } }, 5000);
+</script>
+</body>
+</html>

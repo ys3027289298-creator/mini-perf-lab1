@@ -1,0 +1,512 @@
+{
+  "task": "mini-perf-lab1 sort batch acceptance (7 criteria)",
+  "env": {
+    "generated_at": "2026-12-11T06:09:13+0800",
+    "python": "3.12.3",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 16,
+    "loadavg": [
+      6.4921875,
+      5.37353515625,
+      4.91015625
+    ],
+    "library": "/home/ys/feedback/uidreczz28joZu9yYaM/build/plain/libfsort.so",
+    "kernel": "fsort-hybrid-2: ordered-scan + insertion(<=64) + in-place-msd-radix (counted-introsort fallback)",
+    "limits": {
+      "headline_n": 2000,
+      "headline_sort_us": 30.0,
+      "scale_n": 1000000,
+      "scale_sort_us": 50000.0,
+      "cmp_per_n_max": 20.0,
+      "heap_ratio_max": 0.1,
+      "points": [
+        2000,
+        20000,
+        200000,
+        1000000
+      ],
+      "patterns": [
+        "mod37",
+        "rand32",
+        "rand1k",
+        "sorted",
+        "reverse",
+        "nearly"
+      ],
+      "reps": {
+        "2000": 501,
+        "20000": 201,
+        "200000": 51,
+        "1000000": 21
+      }
+    }
+  },
+  "correctness": {
+    "python_cases": 1328,
+    "c_selfcheck_fails": 0,
+    "mismatches": []
+  },
+  "marshal": [
+    {
+      "n": 2000,
+      "path": "list",
+      "ffi_calls": 1,
+      "marshal_crossings": 2,
+      "marshal_in_us": 23.64,
+      "sort_us": 23.277,
+      "marshal_out_us": 53.417,
+      "total_us": 105.911,
+      "ok": true
+    },
+    {
+      "n": 2000,
+      "path": "buffer",
+      "ffi_calls": 1,
+      "marshal_crossings": 0,
+      "sort_us": 16.907,
+      "ok": true
+    },
+    {
+      "n": 2000,
+      "path": "list-scale",
+      "ffi_calls": 1,
+      "marshal_crossings": 2,
+      "sort_us": 16.225,
+      "total_us": 44.112,
+      "ok": true
+    },
+    {
+      "n": 20000,
+      "path": "list-scale",
+      "ffi_calls": 1,
+      "marshal_crossings": 2,
+      "sort_us": 134.654,
+      "total_us": 683.272,
+      "ok": true
+    },
+    {
+      "n": 200000,
+      "path": "list-scale",
+      "ffi_calls": 1,
+      "marshal_crossings": 2,
+      "sort_us": 1393.714,
+      "total_us": 19594.778,
+      "ok": true
+    },
+    {
+      "n": 1000000,
+      "path": "list-scale",
+      "ffi_calls": 1,
+      "marshal_crossings": 2,
+      "sort_us": 7768.201,
+      "total_us": 111871.64,
+      "ok": true
+    }
+  ],
+  "memory": {
+    "heap_check_pass": true,
+    "points": {
+      "2000": {
+        "malloc_delta": 0,
+        "live_delta_b": 0,
+        "heap_ratio": 0.0,
+        "sorted": true
+      },
+      "20000": {
+        "malloc_delta": 0,
+        "live_delta_b": 0,
+        "heap_ratio": 0.0,
+        "sorted": true
+      },
+      "200000": {
+        "malloc_delta": 0,
+        "live_delta_b": 0,
+        "heap_ratio": 0.0,
+        "sorted": true
+      },
+      "1000000": {
+        "malloc_delta": 0,
+        "live_delta_b": 0,
+        "heap_ratio": 0.0,
+        "sorted": true
+      }
+    },
+    "steady_100batch_alloc_deltas": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "raw_tail": "n=    2000: sort 窗口 malloc 次数=0（期望0），存活增量=0 B，辅助堆/输入=0.0000（上限0.10），sorted=1\n           稳态 100 批 malloc 次数增量=0（期望0）\nn=   20000: sort 窗口 malloc 次数=0（期望0），存活增量=0 B，辅助堆/输入=0.0000（上限0.10），sorted=1\n           稳态 100 批 malloc 次数增量=0（期望0）\nn=  200000: sort 窗口 malloc 次数=0（期望0），存活增量=0 B，辅助堆/输入=0.0000（上限0.10），sorted=1\n           稳态 100 批 malloc 次数增量=0（期望0）\nn= 1000000: sort 窗口 malloc 次数=0（期望0），存活增量=0 B，辅助堆/输入=0.0000（上限0.10），sorted=1\n           稳态 100 批 malloc 次数增量=0（期望0）\nheap_check PASS\n"
+  },
+  "points": [
+    {
+      "n": 2000,
+      "label": "2k",
+      "time_limit_us": 30.0,
+      "time_limit_ms": null,
+      "time_limit_any": true,
+      "worst_best_us": 14.763,
+      "worst_pattern": "rand1k",
+      "worst_ns_per_item": 7.38,
+      "max_cmp_per_n": 2.768,
+      "max_cmp_pattern": "rand32",
+      "max_heap_ratio": 0.0,
+      "marshal_crossings": 2,
+      "time_pass": true,
+      "cmp_pass": true,
+      "heap_pass": true,
+      "marshal_pass": true,
+      "correct_pass": true,
+      "pass": true,
+      "patterns": [
+        {
+          "pattern": "mod37",
+          "best_us": 14.377,
+          "med_us": 15.918,
+          "sort_us_internal_best": null,
+          "comparisons": 28,
+          "cmp_per_n": 0.014,
+          "correct": true
+        },
+        {
+          "pattern": "rand32",
+          "best_us": 12.133,
+          "med_us": 16.314,
+          "sort_us_internal_best": null,
+          "comparisons": 5537,
+          "cmp_per_n": 2.7685,
+          "correct": true
+        },
+        {
+          "pattern": "rand1k",
+          "best_us": 14.763,
+          "med_us": 15.126,
+          "sort_us_internal_best": null,
+          "comparisons": 2,
+          "cmp_per_n": 0.001,
+          "correct": true
+        },
+        {
+          "pattern": "sorted",
+          "best_us": 1.881,
+          "med_us": 1.947,
+          "sort_us_internal_best": null,
+          "comparisons": 1999,
+          "cmp_per_n": 0.9995,
+          "correct": true
+        },
+        {
+          "pattern": "reverse",
+          "best_us": 10.142,
+          "med_us": 11.001,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0005,
+          "correct": true
+        },
+        {
+          "pattern": "nearly",
+          "best_us": 13.409,
+          "med_us": 14.4,
+          "sort_us_internal_best": null,
+          "comparisons": 73,
+          "cmp_per_n": 0.0365,
+          "correct": true
+        }
+      ]
+    },
+    {
+      "n": 20000,
+      "label": "20k",
+      "time_limit_us": null,
+      "time_limit_ms": null,
+      "time_limit_any": false,
+      "worst_best_us": 217.949,
+      "worst_pattern": "rand32",
+      "worst_ns_per_item": 10.9,
+      "max_cmp_per_n": 1.0,
+      "max_cmp_pattern": "sorted",
+      "max_heap_ratio": 0.0,
+      "marshal_crossings": 2,
+      "time_pass": true,
+      "cmp_pass": true,
+      "heap_pass": true,
+      "marshal_pass": true,
+      "correct_pass": true,
+      "pass": true,
+      "patterns": [
+        {
+          "pattern": "mod37",
+          "best_us": 121.817,
+          "med_us": 137.746,
+          "sort_us_internal_best": null,
+          "comparisons": 28,
+          "cmp_per_n": 0.0014,
+          "correct": true
+        },
+        {
+          "pattern": "rand32",
+          "best_us": 217.949,
+          "med_us": 251.874,
+          "sort_us_internal_best": null,
+          "comparisons": 3290,
+          "cmp_per_n": 0.1645,
+          "correct": true
+        },
+        {
+          "pattern": "rand1k",
+          "best_us": 124.193,
+          "med_us": 140.892,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0001,
+          "correct": true
+        },
+        {
+          "pattern": "sorted",
+          "best_us": 10.494,
+          "med_us": 10.869,
+          "sort_us_internal_best": null,
+          "comparisons": 19999,
+          "cmp_per_n": 1.0,
+          "correct": true
+        },
+        {
+          "pattern": "reverse",
+          "best_us": 67.927,
+          "med_us": 72.844,
+          "sort_us_internal_best": null,
+          "comparisons": 497,
+          "cmp_per_n": 0.0249,
+          "correct": true
+        },
+        {
+          "pattern": "nearly",
+          "best_us": 128.846,
+          "med_us": 137.69,
+          "sort_us_internal_best": null,
+          "comparisons": 122,
+          "cmp_per_n": 0.0061,
+          "correct": true
+        }
+      ]
+    },
+    {
+      "n": 200000,
+      "label": "200k",
+      "time_limit_us": null,
+      "time_limit_ms": null,
+      "time_limit_any": false,
+      "worst_best_us": 2870.942,
+      "worst_pattern": "rand32",
+      "worst_ns_per_item": 14.35,
+      "max_cmp_per_n": 1.279,
+      "max_cmp_pattern": "rand32",
+      "max_heap_ratio": 0.0,
+      "marshal_crossings": 2,
+      "time_pass": true,
+      "cmp_pass": true,
+      "heap_pass": true,
+      "marshal_pass": true,
+      "correct_pass": true,
+      "pass": true,
+      "patterns": [
+        {
+          "pattern": "mod37",
+          "best_us": 1277.309,
+          "med_us": 1389.391,
+          "sort_us_internal_best": null,
+          "comparisons": 28,
+          "cmp_per_n": 0.0001,
+          "correct": true
+        },
+        {
+          "pattern": "rand32",
+          "best_us": 2870.942,
+          "med_us": 3359.873,
+          "sort_us_internal_best": null,
+          "comparisons": 255878,
+          "cmp_per_n": 1.2794,
+          "correct": true
+        },
+        {
+          "pattern": "rand1k",
+          "best_us": 1654.476,
+          "med_us": 1805.663,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0,
+          "correct": true
+        },
+        {
+          "pattern": "sorted",
+          "best_us": 101.081,
+          "med_us": 135.71,
+          "sort_us_internal_best": null,
+          "comparisons": 199999,
+          "cmp_per_n": 1.0,
+          "correct": true
+        },
+        {
+          "pattern": "reverse",
+          "best_us": 912.914,
+          "med_us": 956.827,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0,
+          "correct": true
+        },
+        {
+          "pattern": "nearly",
+          "best_us": 1852.866,
+          "med_us": 1929.461,
+          "sort_us_internal_best": null,
+          "comparisons": 12,
+          "cmp_per_n": 0.0001,
+          "correct": true
+        }
+      ]
+    },
+    {
+      "n": 1000000,
+      "label": "1M",
+      "time_limit_us": null,
+      "time_limit_ms": 50.0,
+      "time_limit_any": true,
+      "worst_best_us": 17560.914,
+      "worst_pattern": "rand32",
+      "worst_ns_per_item": 17.56,
+      "max_cmp_per_n": 4.885,
+      "max_cmp_pattern": "rand32",
+      "max_heap_ratio": 0.0,
+      "marshal_crossings": 2,
+      "time_pass": true,
+      "cmp_pass": true,
+      "heap_pass": true,
+      "marshal_pass": true,
+      "correct_pass": true,
+      "pass": true,
+      "patterns": [
+        {
+          "pattern": "mod37",
+          "best_us": 7441.77,
+          "med_us": 7933.631,
+          "sort_us_internal_best": null,
+          "comparisons": 28,
+          "cmp_per_n": 0.0,
+          "correct": true
+        },
+        {
+          "pattern": "rand32",
+          "best_us": 17560.914,
+          "med_us": 18902.608,
+          "sort_us_internal_best": null,
+          "comparisons": 4884572,
+          "cmp_per_n": 4.8846,
+          "correct": true
+        },
+        {
+          "pattern": "rand1k",
+          "best_us": 9475.152,
+          "med_us": 9748.113,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0,
+          "correct": true
+        },
+        {
+          "pattern": "sorted",
+          "best_us": 521.436,
+          "med_us": 550.026,
+          "sort_us_internal_best": null,
+          "comparisons": 999999,
+          "cmp_per_n": 1.0,
+          "correct": true
+        },
+        {
+          "pattern": "reverse",
+          "best_us": 5360.34,
+          "med_us": 5562.921,
+          "sort_us_internal_best": null,
+          "comparisons": 1,
+          "cmp_per_n": 0.0,
+          "correct": true
+        },
+        {
+          "pattern": "nearly",
+          "best_us": 9984.521,
+          "med_us": 10241.993,
+          "sort_us_internal_best": null,
+          "comparisons": 12,
+          "cmp_per_n": 0.0,
+          "correct": true
+        }
+      ]
+    }
+  ],
+  "baseline": {
+    "old_bubble_2k_best_ms": 0.8614,
+    "old_bubble_2k_med_ms": 0.9134,
+    "old_bubble_cmp_count_formula": 1999000,
+    "libc_qsort_2k_cmp_calls": 17739,
+    "libc_qsort_2k_correct": true,
+    "libc_qsort_2k_cmp_per_n": 8.87,
+    "python_sorted_2k_best_us": 32.77,
+    "fsort_hybrid_2k_worst_best_us": 14.763,
+    "speedup_vs_old_bubble": 58.3
+  },
+  "all_pass": true,
+  "checks": [
+    {
+      "id": "C1",
+      "name": "结果与升序完全一致（枚举+模糊+C自检+矩阵）",
+      "ok": true,
+      "detail": "Python 侧 1328 个用例全部与 sorted() 逐值相等；fs_selfcheck=0；矩阵 24 点另见 C7；不一致 0 个"
+    },
+    {
+      "id": "C2",
+      "name": "两千条整批只过两次封送（且次数不随规模增长）",
+      "ok": true,
+      "detail": "2k list 路径：C 入口 1 次、批量封送 2 次（进 23.6µs/出 53.4µs）；buffer 零拷贝路径 C 入口 1 次、数据封送 0；四点 list 路径均为 2 封送 + 1 C 入口；探针记录 2000:OK,20000:OK,200000:OK,1000000:OK"
+    },
+    {
+      "id": "C3",
+      "name": "两千条排一次 <= 30us（六形态最差最佳样本；有序输入同样达标）",
+      "ok": true,
+      "detail": "2k 六形态最差 best=14.76µs（rand1k）/ 限 30µs（余量 2.03x）；已有序 2000 条 list 路径：2 封送、排序段 best=1.20µs（101 次）、结果一致=True；各形态 best：mod37=14.4,rand32=12.1,rand1k=14.8,sorted=1.9,reverse=10.1,nearly=13.4"
+    },
+    {
+      "id": "C4",
+      "name": "一百万条排一次 <= 50ms（六形态最差最佳样本）",
+      "ok": true,
+      "detail": "1M 六形态最差 best=17560.91µs（17.56 ms，形态 rand32）/ 限 50000µs（余量 2.85x）；各形态 best：mod37=7.44ms,rand32=17.56ms,rand1k=9.48ms,sorted=0.52ms,reverse=5.36ms,nearly=9.98ms"
+    },
+    {
+      "id": "C5",
+      "name": "比较次数不超过条数的 20 倍（四点×六形态）",
+      "ok": true,
+      "detail": "2k: max cmp/n=2.77(rand32) OK；20k: max cmp/n=1.00(sorted) OK；200k: max cmp/n=1.28(rand32) OK；1M: max cmp/n=4.88(rand32) OK"
+    },
+    {
+      "id": "C6",
+      "name": "堆占用不超过输入的一成（C 内核排序窗口零堆分配）",
+      "ok": true,
+      "detail": "heap_check 退出码 0 且末行 PASS；四点窗口 malloc 增量/存活增量/ratio：n=2000 alloc=0 live=0B ratio=0.0000；n=20000 alloc=0 live=0B ratio=0.0000；n=200000 alloc=0 live=0B ratio=0.0000；n=1000000 alloc=0 live=0B ratio=0.0000；100 批稳态增量 [0, 0, 0, 0]"
+    },
+    {
+      "id": "C7",
+      "name": "四点全部达标且比较次数/耗时落数据库基准表",
+      "ok": true,
+      "detail": "四点 pass=[True, True, True, True]；sort_batches 累计 24 行（本次矩阵播种 24 行，含比较次数/耗时/封送/堆字段）；db=/home/ys/feedback/uidreczz28joZu9yYaM/data/sort_baseline.db"
+    }
+  ],
+  "db": {
+    "ok": true,
+    "detail": "sort_batches 累计 24 行（本次矩阵播种 24 行，含比较次数/耗时/封送/堆字段）；db=/home/ys/feedback/uidreczz28joZu9yYaM/data/sort_baseline.db",
+    "path": "/home/ys/feedback/uidreczz28joZu9yYaM/data/sort_baseline.db",
+    "seeded_rows": 24,
+    "batches_total": 24
+  }
+}
