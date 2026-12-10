@@ -23,7 +23,8 @@ _SZ = ctypes.c_size_t
 _LG = ctypes.c_long
 
 for _name in ("p1_bubble_sort", "p1_insertion_sort", "p1_selection_sort",
-              "p1_merge_sort", "p1_quick_sort", "p1_heap_sort"):
+              "p1_merge_sort", "p1_quick_sort", "p1_heap_sort",
+              "p1_fast_sort"):
     getattr(_LIB, _name).argtypes = [_I, _SZ]
     getattr(_LIB, _name).restype = None
 
@@ -97,3 +98,16 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def fast_sort(seq):
+    """优化版排序：返回升序新列表（封送 + C 原地 introsort/radix）。"""
+    a = _arr(seq)
+    _LIB.p1_fast_sort(a, len(seq))
+    return list(a)
+
+
+def fast_sort_inplace(a):
+    """对已有的 ctypes int 数组就地排序，跳过每次重新封送——批量调用走这条。"""
+    _LIB.p1_fast_sort(a, len(a))
+    return a

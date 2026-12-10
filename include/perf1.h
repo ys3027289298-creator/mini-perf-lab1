@@ -2,6 +2,9 @@
 #define PERF1_H
 #include <stddef.h>
 
+/* 优化版：零堆分配的原地 introsort，O(n log n) 最坏复杂度 */
+void p1_fast_sort(int *a, size_t n);
+
 /* 排序：输入数组就地排成升序 */
 void p1_bubble_sort(int *a, size_t n);
 void p1_insertion_sort(int *a, size_t n);

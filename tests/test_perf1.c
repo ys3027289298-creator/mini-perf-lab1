@@ -3,6 +3,22 @@
 #include <string.h>
 #include "perf1.h"
 
+/* 与 fast_bench 同一套 --wrap 计数器，用于断言 fast_sort 不碰堆 */
+void *__real_malloc(size_t);
+void *__real_calloc(size_t, size_t);
+void *__real_realloc(void *, size_t);
+void  __real_free(void *);
+int   __real_posix_memalign(void **, size_t, size_t);
+static size_t g_nalloc = 0;
+void *__wrap_malloc(size_t sz) { g_nalloc++; return __real_malloc(sz); }
+void *__wrap_calloc(size_t nm, size_t sz) { g_nalloc++; return __real_calloc(nm, sz); }
+void *__wrap_realloc(void *p, size_t sz) { g_nalloc++; return __real_realloc(p, sz); }
+void  __wrap_free(void *p) { __real_free(p); }
+int   __wrap_posix_memalign(void **p, size_t a, size_t sz) {
+    g_nalloc++;
+    return __real_posix_memalign(p, a, sz);
+}
+
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
     return (x > y) - (x < y);
@@ -152,6 +168,46 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
+    /* ---- fast_sort：正确性 + 零堆分配，覆盖 cutoff 边界与五种分布 ---- */
+    {
+        static const size_t SIZES[] = {0, 1, 2, 3, 23, 24, 25, 65, 1000, 5000};
+        unsigned rs = 99u;
+        size_t total_malloc = 0;
+        for (size_t si = 0; si < sizeof(SIZES) / sizeof(SIZES[0]); si++) {
+            size_t n = SIZES[si];
+            int *t = malloc((n ? n : 1) * sizeof(int));
+            int *r = malloc((n ? n : 1) * sizeof(int));
+            for (int kind = 0; kind < 5; kind++) {
+                for (size_t i = 0; i < n; i++) {
+                    rs = rs * 1103515245u + 12345u;
+                    switch (kind) {
+                    case 0: t[i] = (int)(rs % 200000) - 100000; break;
+                    case 1: t[i] = (int)i; break;
+                    case 2: t[i] = (int)(n - i); break;
+                    case 3: t[i] = 7; break;
+                    default: t[i] = (int)(rs & 7u); break;
+                    }
+                }
+                memcpy(r, t, n * sizeof(int));
+                qsort(r, n, sizeof(int), cmp_int);
+                size_t before = g_nalloc;
+                p1_fast_sort(t, n);
+                total_malloc += g_nalloc - before;
+                if (memcmp(t, r, n * sizeof(int)) != 0) {
+                    printf("fast_sort 结果不对: n=%zu kind=%d\n", n, kind);
+                    fails++;
+                }
+            }
+            free(t); free(r);
+        }
+        if (total_malloc != 0) {
+            printf("fast_sort 排序期间发生 %zu 次 malloc，应为 0\n", total_malloc);
+            fails++;
+        } else {
+            printf("fast_sort 全部分布/边界正确，且零堆分配\n");
+        }
     }
 
     printf("fails=%d\n", fails);
