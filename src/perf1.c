@@ -107,10 +107,31 @@ long p1_lower_bound(const int *a, size_t n, int key) {
     return r;
 }
 
+/* ---- 上界：无分支二分，全程寄存器内推进，不碰堆 ---- */
+
+/* 第一个满足 a[pos] > key 的位置：key 比所有元素小时返回 0，
+ * 不比任何元素小时返回 n。三元式交给编译器生成 cmov，消除分支误判。 */
+static inline size_t ub_once(const int *a, size_t n, int key) {
+    size_t base = 0, len = n;
+    while (len > 1) {
+        size_t half = len / 2;
+        size_t mid = base + half;
+        base = (a[mid] <= key) ? mid : base;
+        len -= half;
+    }
+    if (len && a[base] <= key) base++;
+    return base;
+}
+
 long p1_upper_bound(const int *a, size_t n, int key) {
-    long r = (long)n;
-    for (size_t i = 0; i < n; i++) if (a[i] > key) { r = (long)i; break; }
-    return r;
+    return (long)ub_once(a, n, key);
+}
+
+/* 批量入口：整批一次 native 调用，结果写入调用方给定的缓冲，零额外申请 */
+void p1_upper_bound_batch(const int *a, size_t n,
+                          const int *keys, size_t nk, long *out) {
+    for (size_t k = 0; k < nk; k++)
+        out[k] = (long)ub_once(a, n, keys[k]);
 }
 
 /* ---- 选择：全排序再取 ---- */

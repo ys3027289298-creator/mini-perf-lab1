@@ -38,6 +38,49 @@ int main(void) {
     printf("binary_search 37 -> %ld\n", p1_binary_search(work, N, work[10]));
     printf("lower_bound 0 -> %ld\n", p1_lower_bound(work, N, 0));
     printf("upper_bound 0 -> %ld\n", p1_upper_bound(work, N, 0));
+
+    /* ---- upper_bound 专项：与线性参照穷举对照，含批量入口 ---- */
+    {
+        int u[80], ub_keys[160];
+        long ub_out[160];
+        size_t ub_fail = 0;
+        for (int t = 0; t < 200; t++) {
+            size_t m = (size_t)(1 + (t * 37) % 64);
+            for (size_t i = 0; i < m; i++) u[i] = ((int)(i * 13 + t) % 23) - 11;
+            qsort(u, m, sizeof(int), cmp_int);
+            for (size_t i = 0; i < m; i++) {
+                long got = p1_upper_bound(u, m, u[i]);
+                long ref = (long)m;
+                for (size_t j = 0; j < m; j++) if (u[j] > u[i]) { ref = (long)j; break; }
+                if (got != ref) ub_fail++;
+            }
+            for (int k = u[0] - 2; k <= u[m - 1] + 2; k++) {
+                long got = p1_upper_bound(u, m, k);
+                long ref = (long)m;
+                for (size_t j = 0; j < m; j++) if (u[j] > k) { ref = (long)j; break; }
+                if (got != ref) ub_fail++;
+            }
+        }
+        /* 固定边界：空数组、比所有元素小、比所有元素大、重复段、单元素 */
+        int edge[] = {-5, -5, -5, 0, 0, 3, 3, 3, 9};
+        size_t en = sizeof(edge) / sizeof(edge[0]);
+        struct { int key; long want; } cases[] = {
+            {-6, 0}, {-5, 3}, {-1, 3}, {0, 5}, {2, 5}, {3, 8}, {8, 8}, {9, 9}, {100, 9},
+        };
+        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+            if (p1_upper_bound(edge, en, cases[i].key) != cases[i].want) ub_fail++;
+        if (p1_upper_bound(edge, 0, 0) != 0) ub_fail++;
+        if (p1_upper_bound(edge, 1, edge[0] - 1) != 0) ub_fail++;
+        if (p1_upper_bound(edge, 1, edge[0]) != 1) ub_fail++;
+        /* 批量结果必须与逐个调用完全一致 */
+        for (int i = 0; i < 160; i++) ub_keys[i] = ((i * 29) % 31) - 15;
+        p1_upper_bound_batch(edge, en, ub_keys, 160, ub_out);
+        for (int i = 0; i < 160; i++)
+            if (ub_out[i] != p1_upper_bound(edge, en, ub_keys[i])) ub_fail++;
+        if (ub_fail) { printf("upper_bound 专项失败 %zu 处\n", ub_fail); fails++; }
+        else printf("upper_bound 专项 ok（穷举+边界+批量）\n");
+    }
+
     printf("kth 10 -> %d\n", p1_kth_smallest(work, N, 10));
     p1_top_k(work, N, out, 3);
     printf("top3 %d %d %d\n", out[0], out[1], out[2]);

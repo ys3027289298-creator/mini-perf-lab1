@@ -14,6 +14,7 @@ void p1_heap_sort(int *a, size_t n);
 long p1_binary_search(const int *a, size_t n, int key);
 long p1_lower_bound(const int *a, size_t n, int key);
 long p1_upper_bound(const int *a, size_t n, int key);
+void p1_upper_bound_batch(const int *a, size_t n, const int *keys, size_t nk, long *out);
 
 /* 选择 */
 int  p1_kth_smallest(const int *a, size_t n, size_t k);
