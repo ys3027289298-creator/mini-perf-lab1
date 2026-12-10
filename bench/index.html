@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>左转批处理基准 · Rotate Lab</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161d27; --line: #283344;
+    --text: #e6edf3; --muted: #8b98a8; --accent: #2dd4bf; --accent2: #38bdf8;
+    --good: #3fb950; --warn: #d29922; --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 48px; background: radial-gradient(1200px 500px at 80% -10%, #13243a 0%, var(--bg) 55%);
+         color: var(--text); font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .5px; }
+  h1 .spin { display: inline-block; color: var(--accent); animation: spin 6s linear infinite; }
+  @keyframes spin { to { transform: rotate(-360deg); } }
+  .sub { color: var(--muted); margin-bottom: 22px; font-size: 13px; }
+  code { background: #0b0f16; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 12px; color: #a5d6ff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px 17px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 25px; font-weight: 650; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .card .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 22px; }
+  .panel h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .panel h2::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--accent); }
+  .run-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  select, input[type=number] { background: #0b0f16; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 130px; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  button { background: linear-gradient(180deg, #2dd4bf, #14b8a6); color: #04201d; border: 0; border-radius: 8px;
+    padding: 9px 18px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  button.ghost { background: #1c2635; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .msg { margin-top: 12px; font-size: 13px; min-height: 20px; }
+  .msg.ok { color: var(--good); } .msg.err { color: var(--bad); }
+  .preview { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; color: #9ad7ff; word-break: break-all; background: #0b0f16; border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 12px; max-height: 92px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #121925; position: sticky; top: 0; }
+  tbody tr:hover { background: #1a2433; }
+  tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.buffer { color: var(--accent); border-color: #1f5e57; background: #0e2a27; }
+  .tag.list { color: var(--accent2); border-color: #1e4a6b; background: #0d2233; }
+  .pass { color: var(--good); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
+  .bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); margin-top: 3px; min-width: 2px; }
+  .table-wrap { max-height: 420px; overflow: auto; border-radius: 8px; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .head-row h2 { margin: 0; }
+  .muted { color: var(--muted); }
+  .footer { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 6px;
+    box-shadow: 0 0 8px var(--good); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+  <h1><span class="spin">⟲</span> 左转批处理基准 <span class="muted" style="font-size:13px;font-weight:400">rotate-cycle-gcd-v1 · ctypes 整批绑定</span></h1>
+  <div class="sub">数据来自 <code>GET /api/batches</code>、<code>GET /api/stats</code> 与 <code>GET /api/scale</code>；每批旋转条数与耗时落 SQLite 基准表 <code>rotate_batch</code>。</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">批次数</div><div class="v" id="s-batches">–</div></div>
+    <div class="card"><div class="k">累计旋转条数</div><div class="v" id="s-rotated">–</div></div>
+    <div class="card"><div class="k">平均单批耗时</div><div class="v" id="s-avg">– <small>µs</small></div></div>
+    <div class="card"><div class="k">最快 / 最慢批次</div><div class="v" id="s-mm" style="font-size:18px">–</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>在服务端批处理路径上跑一批左转</h2>
+    <div class="run-row">
+      <div class="field">
+        <label for="n-sel">每批条数 n</label>
+        <select id="n-sel">
+          <option value="2000" selected>2,000（验收锚点）</option>
+          <option value="10000">10,000</option>
+          <option value="100000">100,000（整圈边界档）</option>
+          <option value="1000000">1,000,000</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="k-in">左转位数 k</label>
+        <input id="k-in" type="number" min="0" value="5" style="min-width:110px">
+      </div>
+      <button id="run-btn" onclick="runBatch()">跑这一批并落库</button>
+      <button class="ghost" onclick="loadAll()">刷新</button>
+      <span class="muted" style="font-size:12px"><span class="dot"></span>3 秒自动刷新</span>
+    </div>
+    <div class="msg" id="run-msg"></div>
+    <div class="preview" id="preview" style="display:none"></div>
+  </div>
+
+  <div class="panel">
+    <div class="head-row">
+      <h2>每批旋转记录（前端按接口看每批转了多少）</h2>
+      <button class="ghost" onclick="loadBatches()">刷新表格</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>批次</th><th>移位 k→k_norm</th><th>旋转条数 n</th><th>路径</th>
+          <th>C 旋转耗时 (µs)</th><th>封送入/出 (µs)</th><th>相对耗时</th>
+        </tr></thead>
+        <tbody id="batch-rows"><tr><td colspan="7" class="muted" style="text-align:center">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="footer">口径：<code>elapsed_us</code> 只计 C 内核 + ctypes 调用（零拷贝主路径）；list 路径的两次批量封送单列。阈值锚点：n=2,000/k=5 ≤ 5 µs。</div>
+  </div>
+
+  <div class="panel">
+    <h2>逐档规模基准（rotate_scale_bench）</h2>
+    <div class="table-wrap" style="max-height:300px">
+      <table>
+        <thead><tr>
+          <th>条数 n</th><th>k</th><th>中位数 (µs)</th><th>最小 (µs)</th><th>ns/元素</th><th>预算</th><th>判定</th>
+        </tr></thead>
+        <tbody id="scale-rows"><tr><td colspan="7" class="muted" style="text-align:center">暂无规模记录（运行 <code>make scale-sweep</code> 或上方扫描接口）</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+async function getJSON(path, opts) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || (path + " -> " + r.status));
+  return data;
+}
+const fmt = (x, d = 2) => (x === null || x === undefined ? "–" : Number(x).toFixed(d));
+const locale = (x) => Number(x || 0).toLocaleString("zh-CN");
+
+async function loadStats() {
+  try {
+    const s = await getJSON("/api/stats");
+    document.getElementById("s-batches").textContent = locale(s.batches);
+    document.getElementById("s-rotated").textContent = locale(s.total_rotated);
+    document.getElementById("s-avg").innerHTML = fmt(s.avg_us) + ' <small>µs</small>';
+    document.getElementById("s-mm").textContent = fmt(s.min_us, 1) + " / " + fmt(s.max_us, 1) + " µs";
+  } catch (e) { /* 服务未起时保留占位 */ }
+}
+
+async function loadBatches() {
+  try {
+    const d = await getJSON("/api/batches?limit=100");
+    const rows = d.batches || [];
+    const tb = document.getElementById("batch-rows");
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center">暂无批次，点上方按钮跑一批</td></tr>';
+      return;
+    }
+    const max = Math.max(...rows.map(b => b.elapsed_us), 1);
+    tb.innerHTML = rows.map(b => {
+      const marshal = (b.marshal_in_us || 0) + " / " + (b.marshal_out_us || 0);
+      return `<tr>
+        <td>#${b.batch_no}</td>
+        <td>${b.k} → ${b.k_norm}</td>
+        <td><strong>${locale(b.rotated)}</strong></td>
+        <td><span class="tag ${b.path}">${b.path}</span></td>
+        <td>${fmt(b.elapsed_us, 3)}</td>
+        <td class="muted">${b.path === 'buffer' ? '0 / 0' : marshal}</td>
+        <td style="min-width:150px"><div class="bar" style="width:${(b.elapsed_us / max * 100).toFixed(1)}%"></div></td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    document.getElementById("batch-rows").innerHTML =
+      `<tr><td colspan="7" class="fail" style="text-align:center">加载失败：${e.message}（确认 <code>python3 bench/run_rotate_server.py</code> 已启动）</td></tr>`;
+  }
+}
+
+async function loadScale() {
+  try {
+    const d = await getJSON("/api/scale?limit=100");
+    const rows = (d.scale || []).slice().reverse();
+    const tb = document.getElementById("scale-rows");
+    if (!rows.length) return;
+    tb.innerHTML = rows.map(r => {
+      const budget = r.budget_us === null || r.budget_us === undefined ? "—" : fmt(r.budget_us, 0) + " µs";
+      const judged = r.budget_us === null || r.budget_us === undefined ? "" :
+        (r.passed ? '<span class="pass">✓ 达标</span>' : '<span class="fail">✗ 超预算</span>');
+      const unit = r.med_us >= 1000 ? fmt(r.med_us / 1000, 3) + " ms" : fmt(r.med_us, 2) + " µs";
+      return `<tr><td>${locale(r.n)}</td><td>${r.k}</td><td>${unit}</td><td>${fmt(r.min_us, 2)}</td>
+        <td>${fmt(r.ns_per_elem, 2)}</td><td class="muted">${budget}</td><td>${judged}</td></tr>`;
+    }).join("");
+  } catch (e) { /* 忽略 */ }
+}
+
+async function loadAll() { await Promise.all([loadStats(), loadBatches(), loadScale()]); }
+
+async function runBatch() {
+  const btn = document.getElementById("run-btn");
+  const msg = document.getElementById("run-msg");
+  const prev = document.getElementById("preview");
+  const n = parseInt(document.getElementById("n-sel").value, 10);
+  const k = parseInt(document.getElementById("k-in").value, 10);
+  if (!Number.isFinite(k) || k < 0) { msg.className = "msg err"; msg.textContent = "k 必须是非负整数"; return; }
+  btn.disabled = true; msg.className = "msg"; msg.textContent = `正在旋转 n=${locale(n)}，k=${k} …`;
+  try {
+    const r = await getJSON("/api/rotate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ n, k })
+    });
+    msg.className = "msg ok";
+    msg.textContent = `批次 #${r.batch_no} 已落库：旋转 ${locale(r.rotated)} 条，k 规范化为 ${r.k_norm}，` +
+      `C 耗时 ${fmt(r.elapsed_us, 3)} µs（路径 ${r.path}，引擎 ${r.engine}）`;
+    prev.style.display = "block";
+    prev.textContent = "前 10 个：[" + (r.first10 || []).join(", ") + "]  …  后 10 个：[" + (r.last10 || []).join(", ") + "]";
+    await loadAll();
+  } catch (e) {
+    msg.className = "msg err"; msg.textContent = "跑批失败：" + e.message;
+  } finally { btn.disabled = false; }
+}
+
+loadAll();
+setInterval(loadAll, 3000);
+</script>
+</body>
+</html>

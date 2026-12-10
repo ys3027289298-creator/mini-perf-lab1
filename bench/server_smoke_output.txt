@@ -1,0 +1,35 @@
+旋转服务真实入口冒烟  2026-12-11 05:33:39
+命令：python3 -I -u bench/run_rotate_server.py --port 8124 --batches 4 --db /tmp/rotate_smoke_server.db
+服务就绪：True
+========================================================================================
+GET /health -> 200 {"status": "ok", "engine": "rotate-cycle-gcd-v1"}
+GET /api/stats -> 200 {"batches": 4, "total_rotated": 8000, "total_rows": 8000, "avg_us": 31.24825, "min_us": 27.253, "max_us": 36.108}
+GET /api/batches?limit=10 -> 200，启动演示批 4 批：
+    #4   n=   2000 k=5  ->5   rotated=2000    elapsed=   30.942 us path=buffer row=4
+    #3   n=   2000 k=5  ->5   rotated=2000    elapsed=   27.253 us path=buffer row=3
+    #2   n=   2000 k=5  ->5   rotated=2000    elapsed=   30.690 us path=buffer row=2
+    #1   n=   2000 k=5  ->5   rotated=2000    elapsed=   36.108 us path=buffer row=1
+GET / -> 200，HTML 11818 字节，含标题‘左转批处理基准’：True，含 /api/batches：True
+POST /api/rotate {n:2000,k:5} -> 201：batch_no=5 rotated=2000 k_norm=5 elapsed=106.561 us first10=[185, 222, 259, 296, 333, 370, 407, 444, 481, 518]
+POST /api/rotate {n:100000,k:100000(整圈)} -> 201：k_norm=0 rotated=100000 elapsed=50.642 us first10=[0, 37, 74, 111, 148, 185, 222, 259, 296, 333]（应等于原数据前 10：[0,37,...,333]）
+POST /api/rotate {data:[1..5],k:2} -> 201：first10=[3, 4, 5, 1, 2]（应 [3,4,5,1,2]）
+POST /api/scale-sweep {2000,10000,100000} -> 201：[(2000, 2.23, True), (10000, 7.1, True), (100000, 63.34, True)]
+GET /api/scale?limit=10 -> 200，规模基准 3 行
+GET /api/batches?limit=3 -> 最新 3 批 batch_no=[7, 6, 5]（按 id 倒序）
+POST /api/rotate {k:-1} -> 400 {'error': '参数非法: k 不能为负'}（错误分支）
+POST /api/rotate 非法 JSON -> 400 {"error": "请求体不是合法 JSON"}
+========================================================================================
+
+----- 服务入口 run_rotate_server.py 启动/跑批日志（无缓冲）-----
+跑 4 批左转：每批 n=2000 k=5，引擎=rotate-cycle-gcd-v1
+  批 # 1: n=   2000 k_norm= 5  C耗时=   36.108 us  row=1  自检=OK
+  批 # 2: n=   2000 k_norm= 5  C耗时=   30.690 us  row=2  自检=OK
+  批 # 3: n=   2000 k_norm= 5  C耗时=   27.253 us  row=3  自检=OK
+  批 # 4: n=   2000 k_norm= 5  C耗时=   30.942 us  row=4  自检=OK
+
+基准表聚合：批数=4 累计旋转=8000 条 平均=31.248 us 最小=27.253 最大=36.108
+数据库：/tmp/rotate_smoke_server.db（表 rotate_batch / rotate_scale_bench）
+
+HTTP 仪表盘：http://127.0.0.1:8124/
+接口：/api/batches  /api/stats  /api/scale ；POST /api/rotate
+Ctrl-C 退出
