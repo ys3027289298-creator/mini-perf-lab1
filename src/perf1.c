@@ -196,7 +196,13 @@ void p1_rotate(int *a, size_t n, size_t k) {
     }
 }
 
+/* 事故形态的朴素洗牌基线：每个位置都在整个 [0,n) 里取一步随机下标
+ * （不是逐档缩小的 Fisher-Yates），且依赖调用方保证种子已注入。
+ * 保留它用于 bench/profile 对照；服务端采样路径请用 p1_shuffle_fast
+ * （固定 SplitMix64 + Fisher-Yates，跨机器/跨进程逐元素可复现）。
+ * 注意 n==0 时 `s % n` 是除零，必须先返回。 */
 void p1_shuffle(int *a, size_t n, unsigned seed) {
+    if (n == 0) return;
     unsigned s = seed;
     for (size_t i = 0; i < n; i++) {
         s = s * 1103515245u + 12345u;

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采样洗牌批次监控</title>
+<style>
+  :root {
+    --bg: #0f1419; --card: #1a2028; --line: #2a3340;
+    --text: #e6e9ed; --muted: #8b98a8; --accent: #4c9aff; --good: #36b37e; --warn: #ffab40;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 24px; }
+  code { background: #151b23; padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 24px; font-weight: 600; margin-top: 4px; }
+  .card .v small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #151b23; }
+  tr:last-child td { border-bottom: none; }
+  .bar { height: 6px; border-radius: 3px; background: var(--accent); margin-top: 4px; min-width: 2px; }
+  .ok { color: var(--good); }
+  .err { color: #ff7452; }
+  .seed { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #9ecbff; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  input[type=text], input[type=number] {
+    background: #151b23; border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; width: 150px;
+  }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+           padding: 8px 16px; cursor: pointer; font-size: 13px; }
+  button.ghost { background: #222c38; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <h1>采样路径 · 确定性洗牌批次监控</h1>
+  <div class="sub">种子落 <code>sample_batch</code> 采样表，数据来自 <code>GET /samples</code> 与 <code>GET /stats</code>；
+    同一种子重跑结果逐元素相同，上游分片可对齐。耗时预算按 5 ns/条线性折算（2000 条 ≤ 10 µs，100 万条 ≤ 10 ms）。</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">批次数</div><div class="v" id="s-batches">–</div></div>
+    <div class="card"><div class="k">累计打乱条数</div><div class="v" id="s-rows">–</div></div>
+    <div class="card"><div class="k">不同种子数</div><div class="v" id="s-seeds">–</div></div>
+    <div class="card"><div class="k">平均洗牌耗时</div><div class="v" id="s-avg">–</div></div>
+    <div class="card"><div class="k">最小 / 最大</div><div class="v" id="s-mm" style="font-size:18px">–</div></div>
+  </div>
+
+  <div class="head-row">
+    <strong>最近批次（每批打了多少条 / 用的什么种子）</strong>
+    <div class="toolbar">
+      <input type="number" id="seed" placeholder="种子（留空随机）" min="0" max="18446744073709551615">
+      <input type="number" id="n" value="2000" min="1" max="100000" title="本批条数">
+      <button id="run-btn" onclick="runBatch()">跑一批并落库</button>
+      <button class="ghost" onclick="load()">刷新</button>
+      <span class="hint" id="run-msg"></span>
+    </div>
+  </div>
+  <table>
+    <thead><tr>
+      <th>批次</th><th>种子</th><th>条数 n</th><th>打乱数</th><th>采样 k</th>
+      <th>洗牌耗时 (µs)</th><th>预算判定 / 相对</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="7" style="text-align:center;color:var(--muted)">加载中…</td></tr></tbody>
+  </table>
+
+<script>
+async function getJSON(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(path + " -> " + r.status);
+  return r.json();
+}
+function fmt(x, d = 2) { return Number(x).toFixed(d); }
+function budgetUs(n) { return n / 200; } // 10us / 2000 条 = 0.005 us/条
+
+async function load() {
+  try {
+    const [stats, smp] = await Promise.all([getJSON("/stats"), getJSON("/samples?limit=50")]);
+    document.getElementById("s-batches").textContent = stats.batches;
+    document.getElementById("s-rows").textContent = stats.total_shuffled.toLocaleString();
+    document.getElementById("s-seeds").textContent = stats.distinct_seeds;
+    document.getElementById("s-avg").innerHTML = fmt(stats.avg_us) + ' <small>µs</small>';
+    document.getElementById("s-mm").textContent = fmt(stats.min_us) + " / " + fmt(stats.max_us) + " µs";
+
+    const max = Math.max(...smp.samples.map(b => b.elapsed_us), 1);
+    const tb = document.getElementById("rows");
+    if (!smp.samples.length) {
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted)">暂无数据，点“跑一批并落库”</td></tr>';
+      return;
+    }
+    tb.innerHTML = smp.samples.map(b => {
+      const budget = budgetUs(b.n);
+      const ok = b.elapsed_us <= budget;
+      return `
+      <tr>
+        <td>#${b.batch_no}</td>
+        <td><span class="seed" title="seed=${b.seed}">${b.seed_hex}</span></td>
+        <td>${b.n.toLocaleString()}</td>
+        <td>${b.shuffled.toLocaleString()}</td>
+        <td>${b.sample_k == null ? '—' : b.sample_k}</td>
+        <td class="${ok ? 'ok' : 'err'}">${fmt(b.elapsed_us)}</td>
+        <td style="min-width:170px">
+          <span class="${ok ? 'ok' : 'err'}">${ok ? '✓ 达标' : '✗ 超线性预算'}</span>
+          <div class="bar" style="width:${(b.elapsed_us / max * 100).toFixed(1)}%"></div>
+        </td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    document.getElementById("rows").innerHTML =
+      `<tr><td colspan="7" class="err">加载失败：${e.message}（确认服务已启动：python3 -I bench/run_server.py）</td></tr>`;
+  }
+}
+
+async function runBatch() {
+  const btn = document.getElementById("run-btn");
+  const msg = document.getElementById("run-msg");
+  btn.disabled = true;
+  msg.textContent = "提交中…";
+  try {
+    const payload = { n: Number(document.getElementById("n").value || 2000) };
+    const seedRaw = document.getElementById("seed").value.trim();
+    if (seedRaw !== "") payload.seed = Number(seedRaw);
+    const r = await fetch("/samples", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+    msg.textContent = `已落库批次 #${j.batch_no}：seed=${j.seed_hex}，打乱 ${j.shuffled} 条，first10=[${j.first10.join(",")}]`;
+    document.getElementById("seed").value = "";
+    await load();
+  } catch (e) {
+    msg.textContent = "跑批失败：" + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
