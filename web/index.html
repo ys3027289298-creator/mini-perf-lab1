@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 K 小 · 服务端统计基准台</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="mode-repeat-off">
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">K<sub>th</sub></div>
+      <div>
+        <h1>第 K 小 · 服务端统计路径基准台</h1>
+        <p class="subtitle">C 高速选择（栈上堆扫描 + MSB 基数窄化）· ctypes 整批两次封送 · SQLite 基准表 · 接口驱动</p>
+      </div>
+    </div>
+    <div class="health" id="health" title="GET /api/health">
+      <span class="health-dot" id="health-dot"></span>
+      <span id="health-text">连接中…</span>
+      <span class="health-count" id="health-count"></span>
+    </div>
+  </header>
+
+  <!-- 验收门英雄指标 + 基准表 -->
+  <section class="card" aria-labelledby="gates-title">
+    <div class="card-head">
+      <h2 id="gates-title">验收门（数据库 bench_metrics，来自 <code>make accept</code> 与 Python 口径基准）</h2>
+      <div class="head-actions">
+        <button class="btn btn-primary" id="btn-bench" type="button">运行 Python 基准并写库</button>
+      </div>
+    </div>
+    <div class="tiles" id="tiles">
+      <div class="tile"><div class="tile-label">头条单次 n=2000 · k=10</div><div class="tile-value" id="tile-n2000">—</div><div class="tile-sub" id="tile-n2000-sub">门限 ≤ 5 µs</div></div>
+      <div class="tile"><div class="tile-label">一百万条 k=10</div><div class="tile-value" id="tile-n1m">—</div><div class="tile-sub" id="tile-n1m-sub">门限 ≤ 20 ms</div></div>
+      <div class="tile"><div class="tile-label">对冒泡基线加速比</div><div class="tile-value" id="tile-speed">—</div><div class="tile-sub" id="tile-speed-sub">门限 ≥ 500×</div></div>
+      <div class="tile"><div class="tile-label">选择相位堆增量</div><div class="tile-value" id="tile-heap">—</div><div class="tile-sub" id="tile-heap-sub">门限 ≤ 输入两成</div></div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table gate-table" id="metrics-table">
+        <colgroup>
+          <col style="width:36%">
+          <col style="width:22%">
+          <col style="width:13%">
+          <col style="width:13%">
+          <col style="width:16%">
+        </colgroup>
+        <thead><tr><th>指标 / 证据说明</th><th>场景</th><th class="num">实测</th><th class="num">门限</th><th>判定</th></tr></thead>
+        <tbody id="metrics-body"><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint" id="bench-summary"></p>
+  </section>
+
+  <!-- 发起整批 -->
+  <section class="card" aria-labelledby="run-title">
+    <div class="card-head"><h2 id="run-title">发起一批（POST /api/batches，整批一次原生调用 + 两次整块封送）</h2></div>
+    <form id="run-form" class="run-form">
+      <label class="field">秩 k（0-based，第十小 = 10）
+        <input type="number" id="f-k" value="10" min="0" step="1" required>
+      </label>
+      <label class="field">批次模式
+        <select id="f-mode">
+          <option value="ladder" selected>规模阶梯：100/500/2000/5000/20000/100000 各一批 classic</option>
+          <option value="repeat">同规格重复 B 批</option>
+        </select>
+      </label>
+      <label class="field mode-repeat">每批条数 n
+        <input type="number" id="f-n" value="2000" min="1" step="1">
+      </label>
+      <label class="field mode-repeat">批数 B
+        <input type="number" id="f-b" value="8" min="1" max="200" step="1">
+      </label>
+      <label class="field mode-repeat">分布
+        <select id="f-dist">
+          <option value="classic">classic (i*37)%1000（题面数据）</option>
+          <option value="random">random 全 int32（固定种子）</option>
+          <option value="sorted">sorted 升序</option>
+          <option value="reverse">reverse 降序</option>
+          <option value="equal">equal 全相同</option>
+          <option value="dups">dups 窄重复 i%7</option>
+          <option value="extremes">extremes INT_MIN/INT_MAX 交替</option>
+        </select>
+      </label>
+      <button class="btn btn-primary" type="submit" id="btn-run">运行整批</button>
+    </form>
+    <div class="run-status" id="run-status" role="status"></div>
+  </section>
+
+  <!-- 本次结果图表 + 表 -->
+  <section class="card" aria-labelledby="result-title">
+    <div class="card-head"><h2 id="result-title">每批取到的值与原生耗时</h2><span class="muted" id="result-meta"></span></div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>每批第 k 小的值</h3>
+        <div class="chart" id="chart-values"></div>
+      </div>
+      <div class="chart-card">
+        <h3>每批 C 选择耗时（纳秒，p2_kth_batch 内计时）</h3>
+        <div class="chart" id="chart-time"></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="run-table">
+        <thead><tr><th>批次</th><th>分布/规格</th><th class="num">n</th><th class="num">k</th><th class="num">第 k 小值</th><th class="num">原生耗时</th><th>引擎</th></tr></thead>
+        <tbody id="run-body"><tr><td colspan="7" class="muted">尚未运行。页面加载后会自动跑一次默认规模阶梯。</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 数据库基准表 -->
+  <section class="card" aria-labelledby="records-title">
+    <div class="card-head">
+      <h2 id="records-title">数据库基准表 <code>kth_records</code>（GET /api/records，每 4 秒自动刷新）</h2>
+      <div class="head-actions">
+        <label class="auto-refresh"><input type="checkbox" id="auto-refresh" checked> 自动刷新</label>
+        <button class="btn" id="btn-refresh" type="button">立即刷新</button>
+      </div>
+    </div>
+    <div class="table-wrap records-wrap">
+      <table class="data-table compact" id="records-table">
+        <thead><tr><th>id</th><th>run</th><th>入库时间</th><th class="num">批#</th><th>分布</th><th class="num">n</th><th class="num">k</th><th class="num">取到的值</th><th class="num">耗时 µs</th><th>来源</th></tr></thead>
+        <tbody id="records-body"><tr><td colspan="10" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>验收命令：<code>make test</code>（旧 60+ 例程 + test_kth）· <code>make accept</code>（7 道硬门，退出码即结论）· <code>make bench-kth</code>（Python 口径与封送计数）· <code>make seed-db</code>（重建基准库）· <code>make serve</code>（本页面）。</p>
+    <p>口径说明：5 µs / 2 µs / 20 ms / 500× 为 C 选择相位口径（<code>bench/accept.c</code>，与 libperf1.so 同 O2 编译、中位数计时、malloc 插桩）；本页指标同时给出 ctypes 绑定口径。k 为 0-based 下标，与仓库 <code>p1_kth_smallest</code> 约定一致，题面「第十个」对应 k=10。</p>
+  </footer>
+</div>
+<div class="tooltip" id="tooltip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
