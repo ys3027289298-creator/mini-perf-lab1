@@ -27,6 +27,12 @@ for _name in ("p1_bubble_sort", "p1_insertion_sort", "p1_selection_sort",
     getattr(_LIB, _name).argtypes = [_I, _SZ]
     getattr(_LIB, _name).restype = None
 
+# ---- perf lab 2：高速基数排序入口（见 src/p1_fast.c） ----
+_LIB.p1_fast_sort.argtypes = [_I, _SZ]
+_LIB.p1_fast_sort.restype = None
+_LIB.p1_radix_sort_buf.argtypes = [_I, _SZ, _I]
+_LIB.p1_radix_sort_buf.restype = None
+
 for _name in ("p1_binary_search", "p1_lower_bound", "p1_upper_bound"):
     getattr(_LIB, _name).argtypes = [_I, _SZ, ctypes.c_int]
     getattr(_LIB, _name).restype = _LG
@@ -60,9 +66,39 @@ def _arr(seq):
 
 
 def sort(kind, seq):
+    if kind == "fast":
+        return fast_sort(seq)
     a = _arr(seq)
     getattr(_LIB, "p1_%s_sort" % kind)(a, len(seq))
     return list(a)
+
+
+def fast_sort(seq):
+    """高速路径（p1_fast_sort，LSD 基数 + 静态复用工作区）。
+
+    list/tuple 经 array('i') 做一次 C 级整块构造，再用 from_buffer 零拷贝
+    把原生缓冲交给 C；返回排序后的 Python list。计时门只压 C 排序段。
+    """
+    import array as _array
+    buf = _array.array("i", seq)
+    ptr = (ctypes.c_int * len(buf)).from_buffer(buf) if len(buf) else None
+    if len(buf) >= 2:
+        _LIB.p1_fast_sort(ptr, len(buf))
+    return list(buf)
+
+
+def sort_buffer(buf):
+    """零拷贝主路径：buf 必须是 typecode='i' 的 array.array，
+    直接在其原生内存上调用 p1_fast_sort 原地排序并返回 buf。
+    数据常驻原生内存时，排序段没有任何逐元素封送。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("sort_buffer 需要 typecode='i' 的 array.array")
+    n = len(buf)
+    if n >= 2:
+        ptr = (ctypes.c_int * n).from_buffer(buf)
+        _LIB.p1_fast_sort(ptr, n)
+    return buf
 
 
 def search(seq, key):
