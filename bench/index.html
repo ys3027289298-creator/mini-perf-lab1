@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排序批处理基准 · Sort Lab</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161d27; --chart-surface: #121925; --line: #283344;
+    --text: #e6edf3; --muted: #8b98a8; --accent: #2dd4bf; --accent2: #38bdf8;
+    --good: #3fb950; --warn: #d29922; --bad: #f85149; --ref: #9aa7b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 48px; background: radial-gradient(1200px 500px at 80% -10%, #13243a 0%, var(--bg) 55%);
+         color: var(--text); font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .5px; }
+  h1 .spin { display: inline-block; color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 22px; font-size: 13px; }
+  code { background: #0b0f16; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 12px; color: #a5d6ff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 15px 17px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 25px; font-weight: 650; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .card .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 22px; }
+  .panel h2 { font-size: 15px; margin: 0 0 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .panel h2::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--accent); }
+  .run-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  select, input[type=number] { background: #0b0f16; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 140px; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  button { background: linear-gradient(180deg, #2dd4bf, #14b8a6); color: #04201d; border: 0; border-radius: 8px;
+    padding: 9px 18px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  button.ghost { background: #1c2635; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .msg { margin-top: 12px; font-size: 13px; min-height: 20px; }
+  .msg.ok { color: var(--good); } .msg.err { color: var(--bad); }
+  .preview { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; color: #9ad7ff; word-break: break-all; background: #0b0f16; border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 12px; max-height: 92px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #121925; position: sticky; top: 0; }
+  tbody tr:hover { background: #1a2433; }
+  tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.buffer { color: var(--accent); border-color: #1f5e57; background: #0e2a27; }
+  .tag.list { color: var(--accent2); border-color: #1e4a6b; background: #0d2233; }
+  .pass { color: var(--good); font-weight: 600; } .fail { color: var(--bad); font-weight: 600; }
+  .bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); margin-top: 3px; min-width: 2px; }
+  .table-wrap { max-height: 420px; overflow: auto; border-radius: 8px; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
+  .head-row h2 { margin: 0; }
+  .muted { color: var(--muted); }
+  .footer { color: var(--muted); font-size: 12px; margin-top: 8px; line-height: 1.8; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 6px;
+    box-shadow: 0 0 8px var(--good); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  /* chart */
+  .chart-box { position: relative; background: var(--chart-surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 8px 4px; }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .chart-svg .grid { stroke: #222c3c; stroke-width: 1; }
+  .chart-svg .axis { stroke: #3a475c; stroke-width: 1.2; }
+  .chart-svg .tick-label { fill: var(--muted); font-size: 11px; }
+  .chart-svg .axis-label { fill: var(--muted); font-size: 12px; }
+  .chart-svg .measured-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-svg .budget-line { fill: none; stroke: var(--ref); stroke-width: 1.6; stroke-dasharray: 6 5; }
+  .chart-svg .marker { fill: var(--accent); stroke: #0b0f16; stroke-width: 2; }
+  .chart-svg .budget-marker { fill: var(--chart-surface); stroke: var(--ref); stroke-width: 1.6; }
+  .chart-svg .hit { fill: transparent; cursor: crosshair; }
+  .chart-svg .pt-label { fill: var(--text); font-size: 11px; font-weight: 600; }
+  .chart-svg .bd-label { fill: var(--muted); font-size: 10.5px; }
+  .legend { display: flex; gap: 18px; align-items: center; font-size: 12px; color: var(--muted); padding: 4px 10px 8px; flex-wrap: wrap; }
+  .legend .sw { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--accent); margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+  .legend .sw.dash { border-top: 2px dashed var(--ref); }
+  .tooltip { position: absolute; pointer-events: none; background: #0b0f16; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 11px; font-size: 12px; color: var(--text); display: none; z-index: 5;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); white-space: nowrap; }
+  .tooltip b { color: var(--accent); }
+  .chart-empty { color: var(--muted); text-align: center; padding: 46px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1><span class="spin">⟳</span> 排序批处理基准 <span class="muted" style="font-size:13px;font-weight:400" id="engine-id">radix-lsd-u8u16-msd-v1 · ctypes 整批绑定</span></h1>
+  <div class="sub">数据来自 <code>GET /api/batches</code>、<code>GET /api/stats</code> 与 <code>GET /api/scale</code>；每批排序耗时落 SQLite 基准表 <code>sort_batch</code>，四点扫描落 <code>sort_scale_bench</code>。</div>
+
+  <div class="cards" id="cards">
+    <div class="card"><div class="k">批次数</div><div class="v" id="s-batches">–</div></div>
+    <div class="card"><div class="k">累计排序条数</div><div class="v" id="s-rows">–</div></div>
+    <div class="card"><div class="k">平均排序耗时</div><div class="v" id="s-avg">– <small>µs</small></div></div>
+    <div class="card"><div class="k">最快 / 最慢批次</div><div class="v" id="s-mm" style="font-size:18px">–</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>在服务端批处理路径上跑一批排序</h2>
+    <div class="run-row">
+      <div class="field">
+        <label for="n-sel">每批条数 n</label>
+        <select id="n-sel">
+          <option value="2000" selected>2,000（验收锚点 · ≤30 µs）</option>
+          <option value="20000">20,000</option>
+          <option value="200000">200,000</option>
+          <option value="1000000">1,000,000（≤50 ms）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="kind-sel">数据分布</label>
+        <select id="kind-sel">
+          <option value="canonical" selected>经典 (i×37)%1000</option>
+          <option value="sorted">已升序</option>
+          <option value="reverse">完全逆序</option>
+          <option value="rand32">随机 int32</option>
+          <option value="rand_pm500k">随机 ±50 万</option>
+          <option value="narrow">窄基数 0..3</option>
+          <option value="same">全相同</option>
+          <option value="lab_pm50">lab ±50</option>
+        </select>
+      </div>
+      <button id="run-btn" onclick="runBatch()">跑这一批并落库</button>
+      <button class="ghost" id="sweep-btn" onclick="runSweep()">四点扫描 2k→1M</button>
+      <button class="ghost" onclick="loadAll()">刷新</button>
+      <span class="muted" style="font-size:12px"><span class="dot"></span>5 秒自动刷新</span>
+    </div>
+    <div class="msg" id="run-msg"></div>
+    <div class="preview" id="preview" style="display:none"></div>
+  </div>
+
+  <div class="panel">
+    <div class="head-row">
+      <h2>四点规模：中位数耗时 vs 预算（双对数坐标）</h2>
+      <button class="ghost" onclick="loadScale()">刷新图表</button>
+    </div>
+    <div class="chart-box">
+      <div id="chart-area"></div>
+      <div class="tooltip" id="chart-tip"></div>
+      <div class="legend">
+        <span><span class="sw"></span>实测中位数（C 排序段）</span>
+        <span><span class="sw dash"></span>该档预算</span>
+        <span class="muted">悬停数据点看明细；下方表格为同一数据的可访问视图</span>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:300px; margin-top:14px">
+      <table>
+        <thead><tr>
+          <th>条数 n</th><th>分布</th><th>中位数</th><th>最小</th><th>ns/元素</th><th>预算</th><th>判定</th>
+        </tr></thead>
+        <tbody id="scale-rows"><tr><td colspan="7" class="muted" style="text-align:center">暂无规模记录（点上方“四点扫描”或运行 <code>make scale-sweep</code>）</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="head-row">
+      <h2>每批排序记录（前端按接口看每批排了多久）</h2>
+      <button class="ghost" onclick="loadBatches()">刷新表格</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>批次</th><th>分布</th><th>条数 n</th><th>路径</th>
+          <th>C 排序耗时</th><th>封送入/出 (µs)</th><th>端到端</th><th>相对耗时</th>
+        </tr></thead>
+        <tbody id="batch-rows"><tr><td colspan="8" class="muted" style="text-align:center">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="footer">
+      口径：<code>elapsed_us</code> 只计一次 ctypes → C 基数内核调用（array('i') 原生缓冲，零拷贝主口径）；
+      list 路径的两次整块封送 <code>marshal_in/out_us</code> 单列，整批封送次数恒为 2、与 n 无关。
+      验收锚点：n=2,000 ≤ 30 µs（已升序同样达标）；n=1,000,000 ≤ 50 ms；相对旧插入排序加速比 ≥ 35×；内核零堆分配（≤ 输入一成）。
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+async function getJSON(path, opts) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || (path + " -> " + r.status));
+  return data;
+}
+const fmt = (x, d = 2) => (x === null || x === undefined) ? "–" : Number(x).toFixed(d);
+const locale = (x) => Number(x || 0).toLocaleString("zh-CN");
+function fmtUs(us) {
+  if (us === null || us === undefined) return "–";
+  if (us >= 1000) return fmt(us / 1000, 3) + " ms";
+  return fmt(us, 2) + " µs";
+}
+function fmtBudget(us) {
+  if (us === null || us === undefined) return "—";
+  if (us >= 1000) { const ms = us / 1000; return (Number.isInteger(ms) ? ms.toFixed(0) : ms.toFixed(1)) + " ms"; }
+  return Math.round(us) + " µs";
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function loadStats() {
+  try {
+    const s = await getJSON("/api/stats");
+    $("s-batches").textContent = locale(s.batches);
+    $("s-rows").textContent = locale(s.total_rows);
+    $("s-avg").innerHTML = fmt(s.avg_us, 2) + ' <small>µs</small>';
+    $("s-mm").textContent = fmt(s.min_us, 1) + " / " + fmt(s.max_us, 1) + " µs";
+  } catch (e) { /* 服务未起时保留占位 */ }
+}
+
+async function loadBatches() {
+  try {
+    const d = await getJSON("/api/batches?limit=100");
+    const rows = d.batches || [];
+    const tb = $("batch-rows");
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center">暂无批次，点上方按钮跑一批</td></tr>';
+      return;
+    }
+    const max = Math.max(...rows.map(b => b.elapsed_us), 1);
+    tb.innerHTML = rows.map(b => {
+      const marshal = (b.marshal_in_us || 0).toFixed(1) + " / " + (b.marshal_out_us || 0).toFixed(1);
+      return `<tr>
+        <td>#${b.batch_no}</td>
+        <td>${escapeHtml(b.kind)}</td>
+        <td><strong>${locale(b.n)}</strong></td>
+        <td><span class="tag ${b.path}">${b.path}</span></td>
+        <td><strong>${fmtUs(b.elapsed_us)}</strong></td>
+        <td class="muted">${b.path === "buffer" ? "0 / 0" : marshal}</td>
+        <td class="muted">${fmtUs(b.total_us)}</td>
+        <td style="min-width:150px"><div class="bar" style="width:${Math.max(2, b.elapsed_us / max * 100).toFixed(1)}%"></div></td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    $("batch-rows").innerHTML =
+      `<tr><td colspan="8" class="fail" style="text-align:center">加载失败：${escapeHtml(e.message)}（确认 <code>python3 -I bench/run_sort_server.py</code> 已启动）</td></tr>`;
+  }
+}
+
+/* ---- 四点图：log-log SVG，数据取每档最新一条 scale 记录 ---- */
+const CHART_W = 780, CHART_H = 340, M = { l: 64, r: 34, t: 22, b: 46 };
+const PW = CHART_W - M.l - M.r, PH = CHART_H - M.t - M.b;
+const XMIN = Math.log10(2000), XMAX = Math.log10(1_000_000);
+const YMIN = Math.log10(5), YMAX = Math.log10(60000);
+const sx = (n) => M.l + (Math.log10(n) - XMIN) / (XMAX - XMIN) * PW;
+const sy = (us) => M.t + (1 - (Math.log10(Math.max(us, 1)) - YMIN) / (YMAX - YMIN)) * PH;
+
+function chartTip(html, evt) {
+  const tip = $("chart-tip");
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const box = $("chart-area").getBoundingClientRect();
+  let x = evt.clientX - box.left + 14, y = evt.clientY - box.top + 14;
+  if (x + 220 > box.width) x = evt.clientX - box.left - 220;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { $("chart-tip").style.display = "none"; }
+
+function renderChart(rows) {
+  const area = $("chart-area");
+  if (!rows.length) {
+    area.innerHTML = '<div class="chart-empty">暂无规模数据 —— 点击“四点扫描 2k→1M”生成图表</div>';
+    return;
+  }
+  // 每档取最新（接口按 id DESC，首次出现即最新），按 n 升序
+  const latest = new Map();
+  for (const r of rows) if (!latest.has(r.n)) latest.set(r.n, r);
+  const pts = [...latest.values()].sort((a, b) => a.n - b.n);
+
+  const yTicks = [10, 100, 1000, 10000];
+  let svg = `<svg class="chart-svg" viewBox="0 0 ${CHART_W} ${CHART_H}" role="img"
+      aria-label="四点规模中位数耗时与预算的双对数折线图">`;
+  // 网格 + y 轴标签
+  for (const v of yTicks) {
+    const y = sy(v);
+    svg += `<line class="grid" x1="${M.l}" y1="${y}" x2="${CHART_W - M.r}" y2="${y}"/>`;
+    svg += `<text class="tick-label" x="${M.l - 8}" y="${y + 4}" text-anchor="end">${v >= 1000 ? (v / 1000) + " ms" : v + " µs"}</text>`;
+  }
+  // x 轴刻度（四点；末档标签右对齐防裁边）
+  pts.forEach((p, i) => {
+    const x = sx(p.n);
+    svg += `<line class="grid" x1="${x}" y1="${M.t}" x2="${x}" y2="${M.t + PH}"/>`;
+    const last = i === pts.length - 1;
+    svg += `<text class="tick-label" x="${last ? x + 4 : x}" y="${CHART_H - 18}" text-anchor="${last ? "end" : "middle"}">${locale(p.n)}</text>`;
+  });
+  svg += `<line class="axis" x1="${M.l}" y1="${M.t}" x2="${M.l}" y2="${M.t + PH}"/>`;
+  svg += `<line class="axis" x1="${M.l}" y1="${M.t + PH}" x2="${CHART_W - M.r}" y2="${M.t + PH}"/>`;
+  svg += `<text class="axis-label" x="${M.l + PW / 2}" y="${CHART_H - 4}" text-anchor="middle">每批条数 n（对数）</text>`;
+  svg += `<text class="axis-label" transform="translate(16,${M.t + PH / 2}) rotate(-90)" text-anchor="middle">耗时 µs（对数）</text>`;
+
+  // 预算折线（仅有预算的点）
+  const bp = pts.filter(p => p.budget_us !== null && p.budget_us !== undefined);
+  if (bp.length >= 2) {
+    const d = bp.map((p, i) => `${i ? "L" : "M"}${sx(p.n).toFixed(1)},${sy(p.budget_us).toFixed(1)}`).join(" ");
+    svg += `<path class="budget-line" d="${d}"/>`;
+  }
+  for (const p of bp) {
+    const x = sx(p.n), y = sy(p.budget_us);
+    svg += `<rect class="budget-marker" x="${x - 4}" y="${y - 4}" width="8" height="8" rx="1.5"/>`;
+    // 最右一档的预算标签右对齐，避免贴边被裁
+    const nearRight = x > CHART_W - M.r - 56;
+    const lx = nearRight ? x - 9 : x;
+    const anchor = nearRight ? "end" : "middle";
+    svg += `<text class="bd-label" x="${lx}" y="${y - 9}" text-anchor="${anchor}">预算 ${fmtBudget(p.budget_us)}</text>`;
+  }
+  // 实测折线
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${sx(p.n).toFixed(1)},${sy(p.med_us).toFixed(1)}`).join(" ");
+  svg += `<path class="measured-line" d="${d}"/>`;
+  for (const p of pts) {
+    const x = sx(p.n), y = sy(p.med_us);
+    svg += `<circle class="marker" cx="${x}" cy="${y}" r="4.5"/>`;
+    svg += `<text class="pt-label" x="${x}" y="${y + 19}" text-anchor="middle">${fmtUs(p.med_us)}</text>`;
+    const tip = `<b>n=${locale(p.n)}</b>（${escapeHtml(p.kind || "canonical")}）<br>
+      中位数 <b>${fmtUs(p.med_us)}</b> · 最小 ${fmtUs(p.min_us)} · ${fmt(p.ns_per_elem, 2)} ns/条<br>
+      预算 ${p.budget_us == null ? "—" : fmtBudget(p.budget_us)} · ${p.passed ? '<span class="pass">✓ 达标</span>' : '<span class="fail">✗ 超预算</span>'}`;
+    svg += `<circle class="hit" cx="${x}" cy="${y}" r="15" data-tip="${encodeURIComponent(tip)}"><title>n=${p.n} med=${p.med_us}us</title></circle>`;
+  }
+  svg += `</svg>`;
+  area.innerHTML = svg;
+  area.querySelectorAll(".hit").forEach(c => {
+    c.addEventListener("mousemove", (e) => chartTip(decodeURIComponent(c.dataset.tip), e));
+    c.addEventListener("mouseleave", hideTip);
+  });
+}
+
+async function loadScale() {
+  let rows = [];
+  try {
+    const d = await getJSON("/api/scale?limit=200");
+    rows = d.scale || [];
+  } catch (e) { return; }
+  renderChart(rows);
+  const tb = $("scale-rows");
+  if (!rows.length) return;
+  // 表格按 n 升序展示每档最新一条
+  const latest = new Map();
+  for (const r of rows) if (!latest.has(r.n)) latest.set(r.n, r);
+  tb.innerHTML = [...latest.values()].sort((a, b) => a.n - b.n).map(r => {
+    const budget = r.budget_us === null || r.budget_us === undefined ? "—" : fmtBudget(r.budget_us);
+    const judged = r.budget_us === null || r.budget_us === undefined ? "" :
+      (r.passed ? '<span class="pass">✓ 达标</span>' : '<span class="fail">✗ 超预算</span>');
+    return `<tr><td>${locale(r.n)}</td><td>${escapeHtml(r.kind || "canonical")}</td>
+      <td><strong>${fmtUs(r.med_us)}</strong></td><td>${fmtUs(r.min_us)}</td>
+      <td>${fmt(r.ns_per_elem, 2)}</td><td class="muted">${budget}</td><td>${judged}</td></tr>`;
+  }).join("");
+}
+
+async function loadAll() { await Promise.all([loadStats(), loadBatches(), loadScale()]); }
+
+async function runBatch() {
+  const btn = $("run-btn"), msg = $("run-msg"), prev = $("preview");
+  const n = parseInt($("n-sel").value, 10);
+  const kind = $("kind-sel").value;
+  btn.disabled = true; msg.className = "msg"; msg.textContent = `正在排序 n=${locale(n)}，分布 ${kind} …`;
+  try {
+    const r = await getJSON("/api/sort", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ n, kind })
+    });
+    msg.className = "msg ok";
+    msg.textContent = `批次 #${r.batch_no} 已落库：n=${locale(r.n)}，C 排序耗时 ${fmtUs(r.elapsed_us)}` +
+      `（封送入/出 ${fmt(r.marshal_in_us, 1)}/${fmt(r.marshal_out_us, 1)} µs，端到端 ${fmtUs(r.total_us)}，引擎 ${r.engine}）`;
+    prev.style.display = "block";
+    prev.textContent = "前 10 个：[" + (r.first10 || []).join(", ") + "]  …  后 10 个：[" + (r.last10 || []).join(", ") + "]";
+    await loadAll();
+  } catch (e) {
+    msg.className = "msg err"; msg.textContent = "跑批失败：" + e.message;
+  } finally { btn.disabled = false; }
+}
+
+async function runSweep() {
+  const btn = $("sweep-btn"), msg = $("run-msg");
+  btn.disabled = true; msg.className = "msg"; msg.textContent = "正在跑四点扫描（2k/20k/200k/1M，中位数计时）…";
+  try {
+    const r = await getJSON("/api/scale-sweep", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    });
+    const rows = r.scale || [];
+    const allPass = rows.every(x => x.passed);
+    msg.className = allPass ? "msg ok" : "msg err";
+    msg.textContent = "四点扫描完成并落库：" + rows.map(x => `${locale(x.n)}=${fmtUs(x.med_us)}${x.passed ? "✓" : "✗"}`).join(" / ") +
+      (allPass ? "，全部达标。" : "，存在超预算档位！");
+    await loadScale(); await loadStats();
+  } catch (e) {
+    msg.className = "msg err"; msg.textContent = "扫描失败：" + e.message;
+  } finally { btn.disabled = false; }
+}
+
+loadAll();
+setInterval(loadAll, 5000);
+</script>
+</body>
+</html>

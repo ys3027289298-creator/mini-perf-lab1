@@ -27,6 +27,14 @@ for _name in ("p1_bubble_sort", "p1_insertion_sort", "p1_selection_sort",
     getattr(_LIB, _name).argtypes = [_I, _SZ]
     getattr(_LIB, _name).restype = None
 
+# ---- 批处理排序卡：高速 LSD 基数内核（src/p1_fast_sort.c） ----
+_LIB.p1_fast_sort.argtypes = [_I, _SZ]
+_LIB.p1_fast_sort.restype = None
+_LIB.p1_sort_radix_buf.argtypes = [_I, _SZ, _I]
+_LIB.p1_sort_radix_buf.restype = None
+_LIB.p1_sort_engine_name.argtypes = []
+_LIB.p1_sort_engine_name.restype = ctypes.c_char_p
+
 for _name in ("p1_binary_search", "p1_lower_bound", "p1_upper_bound"):
     getattr(_LIB, _name).argtypes = [_I, _SZ, ctypes.c_int]
     getattr(_LIB, _name).restype = _LG
@@ -60,9 +68,42 @@ def _arr(seq):
 
 
 def sort(kind, seq):
+    if kind == "fast":
+        # 高速批处理路径：list -> array('i') 整块封送（第 1 次）->
+        # 一次 C 内核原地排序 -> list 整块回读（第 2 次），与 n 无关。
+        return fast_sort(seq)
     a = _arr(seq)
     getattr(_LIB, "p1_%s_sort" % kind)(a, len(seq))
     return list(a)
+
+
+def fast_sort(seq):
+    """list/tuple 进、升序 list 出的高速路径（整批恰好两次批量封送）。"""
+    import array as _array
+    buf = _array.array("i", seq)
+    if len(buf) >= 2:
+        ptr = (ctypes.c_int * len(buf)).from_buffer(buf)
+        _LIB.p1_fast_sort(ptr, len(buf))
+    return list(buf)
+
+
+def sort_buffer(buf):
+    """零拷贝主路径：buf 必须是 typecode='i' 的 array.array，
+    直接在其原生缓冲上调用 p1_fast_sort 原地排序并返回 buf。
+    排序段只有一次 ctypes C 入口、零逐元素封送；工作区在 C 内静态复用。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("sort_buffer 需要 typecode='i' 的 array.array")
+    n = len(buf)
+    if n >= 2:
+        ptr = (ctypes.c_int * n).from_buffer(buf)
+        _LIB.p1_fast_sort(ptr, n)
+    return buf
+
+
+def engine_name():
+    """C 侧高速内核标识（落库 engine 列 / /health 用）。"""
+    return _LIB.p1_sort_engine_name().decode("utf-8")
 
 
 def search(seq, key):
