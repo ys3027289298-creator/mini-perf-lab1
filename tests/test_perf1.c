@@ -43,7 +43,18 @@ int main(void) {
     printf("top3 %d %d %d\n", out[0], out[1], out[2]);
     printf("dedup_sorted -> %zu\n", p1_dedup_sorted(work, N, out));
     printf("dedup_hash -> %zu\n", p1_dedup_hash(work, N, out));
-    printf("inversions -> %zu\n", p1_count_inversions(base, N));
+    /* 逆序对：与两两比的结果对齐；数完 work 应已被就地排成升序 */
+    {
+        size_t naive = 0;
+        for (int i = 0; i < N; i++)
+            for (int j = i + 1; j < N; j++)
+                if (base[i] > base[j]) naive++;
+        memcpy(work, base, sizeof base);
+        size_t inv = p1_count_inversions(work, N);
+        printf("inversions -> %zu (naive %zu)\n", inv, naive);
+        if (inv != naive) { printf("inversions 结果不对\n"); fails++; }
+        if (!is_sorted(work, N)) { printf("inversions 数完应已升序\n"); fails++; }
+    }
     printf("range_sum 0..32 -> %ld\n", p1_range_sum(work, N, 0, 32));
     p1_rotate(work, N, 5);
     printf("after rotate sorted=%d\n", is_sorted(work, N));

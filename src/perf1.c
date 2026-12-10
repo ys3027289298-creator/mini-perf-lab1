@@ -216,11 +216,45 @@ size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed) {
     return k;
 }
 
-size_t p1_count_inversions(const int *a, size_t n) {
+/* 数逆序对：归并计数，O(n log n)。
+ * 注意：数完 a 已被就地排成升序；还要原顺序的话调用方自己先留一份。
+ * 暂存只在顶层备一块 n/2 大小，峰值内存 = 数据 + 半份，不超两份。 */
+static size_t inv_insertion(int *a, size_t n) {
     size_t c = 0;
-    for (size_t i = 0; i < n; i++)
-        for (size_t j = i + 1; j < n; j++)
-            if (a[i] > a[j]) c++;
+    for (size_t i = 1; i < n; i++) {
+        int v = a[i]; size_t j = i;
+        while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; c++; }
+        a[j] = v;
+    }
+    return c;
+}
+
+static size_t inv_merge_count(int *a, int *aux, size_t n) {
+    if (n <= 16) return inv_insertion(a, n);
+    size_t h = n / 2;
+    size_t c = inv_merge_count(a, aux, h) + inv_merge_count(a + h, aux, n - h);
+    if (a[h - 1] <= a[h]) return c;  /* 两段已经接得上：无跨界逆序，也不用合 */
+    memcpy(aux, a, h * sizeof(int));
+    size_t i = 0, j = h, k = 0;
+    while (i < h && j < n) {
+        if (aux[i] <= a[j]) a[k++] = aux[i++];
+        else { c += h - i; a[k++] = a[j++]; }
+    }
+    while (i < h) a[k++] = aux[i++];
+    return c;
+}
+
+size_t p1_count_inversions(int *a, size_t n) {
+    if (n < 2) return 0;
+    if (n <= 16) return inv_insertion(a, n);
+    int stack_aux[1024];
+    int *aux = stack_aux;
+    if (n / 2 > sizeof stack_aux / sizeof stack_aux[0]) {
+        aux = (int *)malloc((n / 2) * sizeof(int));
+        if (!aux) return 0;
+    }
+    size_t c = inv_merge_count(a, aux, n);
+    if (aux != stack_aux) free(aux);
     return c;
 }
 

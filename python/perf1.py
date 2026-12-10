@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """ctypes 绑定：把 C 里的 20 个例程接出来。"""
+import array
 import ctypes
 import os
 import sys
@@ -21,6 +22,9 @@ if _LIB is None:
 _I = ctypes.POINTER(ctypes.c_int)
 _SZ = ctypes.c_size_t
 _LG = ctypes.c_long
+
+if array.array("i").itemsize != ctypes.sizeof(ctypes.c_int):
+    raise RuntimeError("array('i') 与 c_int 宽度不一致，不能按 int32 封送")
 
 for _name in ("p1_bubble_sort", "p1_insertion_sort", "p1_selection_sort",
               "p1_merge_sort", "p1_quick_sort", "p1_heap_sort"):
@@ -90,8 +94,14 @@ def dedup(seq, kind="sorted"):
 
 
 def inversions(seq):
-    a = _arr(seq)
-    return _LIB.p1_count_inversions(a, len(seq))
+    # 整批只封送两次：进去一次（array.array 批量转换），出来一次（返回值）。
+    # buf 是私有副本，C 侧数完会把它就地排成升序，不影响调用方的数据。
+    buf = array.array("i", seq)
+    n = len(buf)
+    if n < 2:
+        return 0
+    a = (ctypes.c_int * n).from_buffer(buf)
+    return _LIB.p1_count_inversions(a, n)
 
 
 def range_sum(seq, lo, hi):

@@ -29,7 +29,8 @@ void   p1_partition(int *a, size_t n, int pivot, size_t *nless);
 void   p1_rotate(int *a, size_t n, size_t k);
 void   p1_shuffle(int *a, size_t n, unsigned seed);
 size_t p1_sample_k(const int *a, size_t n, int *out, size_t k, unsigned seed);
-size_t p1_count_inversions(const int *a, size_t n);
+/* 数逆序对：归并计数 O(n log n)；数完 a 被就地排成升序 */
+size_t p1_count_inversions(int *a, size_t n);
 long   p1_range_sum(const int *a, size_t n, size_t from, size_t to);
 
 
