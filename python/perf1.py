@@ -54,6 +54,10 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+for _name in ("p1_argmin", "p1_argmax"):
+    getattr(_LIB, _name).argtypes = [_I, _SZ]
+    getattr(_LIB, _name).restype = ctypes.c_int
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +101,13 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def argmin(seq):
+    a = _arr(seq)
+    return _LIB.p1_argmin(a, len(seq))
+
+
+def argmax(seq):
+    a = _arr(seq)
+    return _LIB.p1_argmax(a, len(seq))

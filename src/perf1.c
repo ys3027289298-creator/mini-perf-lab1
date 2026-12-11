@@ -567,12 +567,7 @@ size_t p1_three_way(int *a, size_t n, int pivot, size_t *nless, size_t *nequal) 
     return l + e;
 }
 
-int p1_argmin(const int *a, size_t n) {
-    if (n == 0) return -1;
-    int b = 0;
-    for (size_t i = 1; i < n; i++) if (a[i] < a[b]) b = (int)i;
-    return b;
-}
+/* p1_argmin 已移至 argmin_opt.c：AVX-512/AVX2 运行时分派 + 常驻线程池 */
 
 int p1_argmax(const int *a, size_t n) {
     if (n == 0) return -1;
