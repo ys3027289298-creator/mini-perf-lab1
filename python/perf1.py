@@ -54,6 +54,18 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+# ---- 区间计数：批量路径（整块 array('i') 进出，单次 C 调用） ----
+_LIB.p1_count_in_range.argtypes = [_I, _SZ, ctypes.c_int, ctypes.c_int]
+_LIB.p1_count_in_range.restype = _SZ
+try:
+    _LIB.cf_count_range_i32.argtypes = [_I, _SZ, ctypes.c_int, ctypes.c_int]
+    _LIB.cf_count_range_i32.restype = _SZ
+    _LIB.cf_count_kernel_name.argtypes = []
+    _LIB.cf_count_kernel_name.restype = ctypes.c_char_p
+    _HAVE_CF = True
+except AttributeError:
+    _HAVE_CF = False  # 旧库没有新内核符号，count_kernel() 返回 unknown
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +109,25 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def count_in_range(seq, lo, hi):
+    """数 seq 中落在闭区间 [lo, hi] 里的元素个数（旧式：list 进、逐元素封送）。"""
+    a = _arr(seq)
+    return _LIB.p1_count_in_range(a, len(seq), lo, hi)
+
+
+def count_in_range_buffer(buf, lo, hi):
+    """原生缓冲路径：buf 是 array('i')，整块零拷贝交给 C，单次调用。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("count_in_range_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    return _LIB.p1_count_in_range(ptr, len(buf), lo, hi)
+
+
+def count_kernel():
+    """当前选中的 C 内核名（avx512 / avx2 / scalar）。"""
+    if not _HAVE_CF:
+        return "unknown"
+    return _LIB.cf_count_kernel_name().decode("ascii", "replace")

@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "count_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -475,10 +476,14 @@ long p1_last_le(const int *a, size_t n, int key) {
     return r;
 }
 
-size_t p1_count_in_range(const int *a, size_t n, int lo, int hi) {
+size_t p1_count_in_range_naive(const int *a, size_t n, int lo, int hi) {
     size_t c = 0;
     for (size_t i = 0; i < n; i++) if (a[i] >= lo && a[i] <= hi) c++;
     return c;
+}
+
+size_t p1_count_in_range(const int *a, size_t n, int lo, int hi) {
+    return cf_count_range_i32(a, n, lo, hi);
 }
 
 long p1_find_peak(const int *a, size_t n) {

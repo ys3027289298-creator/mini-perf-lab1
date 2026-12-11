@@ -59,6 +59,8 @@ long p1_ternary_search(const int *a, size_t n, int key);
 long p1_first_ge(const int *a, size_t n, int key);
 long p1_last_le(const int *a, size_t n, int key);
 size_t p1_count_in_range(const int *a, size_t n, int lo, int hi);
+/* 旧的逐元素比较版本，保留作对拍与基线 */
+size_t p1_count_in_range_naive(const int *a, size_t n, int lo, int hi);
 long p1_find_peak(const int *a, size_t n);
 long p1_find_rotation(const int *a, size_t n);
 long p1_find_missing(const int *a, size_t n, int lo, int hi);

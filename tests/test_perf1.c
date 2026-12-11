@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include "perf1.h"
 
 static int cmp_int(const void *a, const void *b) {
@@ -105,6 +106,45 @@ int main(void) {
         printf("first_ge 8 -> %ld\n", p1_first_ge(ss, 8, 8));
         printf("last_le 8 -> %ld\n", p1_last_le(ss, 8, 8));
         printf("count_range 5..11 -> %zu\n", p1_count_in_range(ss, 8, 5, 11));
+        /* 快内核与旧逐元素实现逐档对拍：多规模 × 多区间 */
+        {
+            static const size_t sizes[] = {0, 1, 3, 4, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 129, 1000};
+            static const int los[]  = {100, 0, -50, 5, INT32_MIN / 2, 5, 0};
+            static const int his[]  = {200, 0, 50, 11, INT32_MAX / 2, 4, 0};
+            int *buf = (int *)malloc(1000 * sizeof(int));
+            if (!buf) { printf("count_range 分配失败\n"); fails++; }
+            else {
+                unsigned st = 12345u;
+                for (size_t i = 0; i < 1000; i++) {
+                    st = st * 1103515245u + 12345u;
+                    buf[i] = (int)(st >> 1) - 1000;
+                }
+                size_t cases = 0;
+                for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+                    for (size_t q = 0; q < sizeof los / sizeof los[0]; q++) {
+                        size_t got = p1_count_in_range(buf, sizes[s], los[q], his[q]);
+                        size_t want = p1_count_in_range_naive(buf, sizes[s], los[q], his[q]);
+                        if (got != want) {
+                            printf("count_range n=%zu [%d,%d] got=%zu want=%zu\n",
+                                   sizes[s], los[q], his[q], got, want);
+                            fails++;
+                        }
+                        cases++;
+                    }
+                }
+                /* 全在区间内 = n，全在区间外 = 0 */
+                for (size_t i = 0; i < 1000; i++) buf[i] = 100 + (int)(i % 101);
+                if (p1_count_in_range(buf, 1000, 100, 200) != 1000) {
+                    printf("count_range 全落区间内不为总数\n"); fails++;
+                }
+                for (size_t i = 0; i < 1000; i++) buf[i] = 1000 + (int)i;
+                if (p1_count_in_range(buf, 1000, 100, 200) != 0) {
+                    printf("count_range 全落区间外不为零\n"); fails++;
+                }
+                printf("count_range 对拍 %zu 组\n", cases);
+                free(buf);
+            }
+        }
         int pk[5] = {1, 3, 5, 2, 1};
         printf("peak %ld\n", p1_find_peak(pk, 5));
         int rt[5] = {4, 5, 1, 2, 3};
