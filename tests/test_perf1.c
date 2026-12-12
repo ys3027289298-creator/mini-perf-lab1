@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "perf1.h"
 
 static int cmp_int(const void *a, const void *b) {
@@ -152,6 +153,63 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
+    /* ---- 中位数五条验收 ---- */
+    {
+        /* 1+2：奇/偶个数都等于整份排好后的中间数（偶数取中间两个里的前一个） */
+        for (size_t n = 1; n <= 200; n++) {
+            int *t = malloc(n * sizeof(int)), *r = malloc(n * sizeof(int));
+            for (size_t i = 0; i < n; i++) t[i] = (int)((i * 2654435761u + n * 97u) % 61) - 30;
+            memcpy(r, t, n * sizeof(int));
+            qsort(r, n, sizeof(int), cmp_int);
+            if (p1_median(t, n) != r[(n - 1) / 2]) {
+                printf("median n=%zu 不等于排好后的中间数\n", n); fails++;
+            }
+            free(t); free(r);
+        }
+        /* 大量重复值 */
+        {
+            int t[1000], r[1000];
+            for (int i = 0; i < 1000; i++) t[i] = (i * 7) % 3 - 1;
+            memcpy(r, t, sizeof t);
+            qsort(r, 1000, sizeof(int), cmp_int);
+            if (p1_median(t, 1000) != r[499]) { printf("median 重复值不对\n"); fails++; }
+        }
+        /* 3：全部相同 */
+        {
+            int t[7] = {42, 42, 42, 42, 42, 42, 42};
+            if (p1_median(t, 7) != 42) { printf("median 全同不对\n"); fails++; }
+        }
+        /* 4：只有一个数 */
+        {
+            int t[1] = {-9};
+            if (p1_median(t, 1) != -9) { printf("median 单元素不对\n"); fails++; }
+        }
+        /* 5：一千万个数不超过 210ms，且与 qsort 参考一致 */
+        {
+            size_t n = 10000000;
+            int *t = malloc(n * sizeof(int)), *r = malloc(n * sizeof(int));
+            unsigned s = 12345u;
+            for (size_t i = 0; i < n; i++) { s = s * 1103515245u + 12345u; t[i] = (int)(s % 1000); }
+            memcpy(r, t, n * sizeof(int));
+            qsort(r, n, sizeof(int), cmp_int);
+            struct timespec t0, t1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            int m = p1_median(t, n);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+            printf("median 10M -> %d  %.1f ms\n", m, ms);
+            if (m != r[(n - 1) / 2]) { printf("median 10M 结果不对\n"); fails++; }
+#if !defined(__SANITIZE_ADDRESS__) && !defined(__has_feature)
+            if (ms > 210.0) { printf("median 10M 超时：%.1f ms > 210 ms\n", ms); fails++; }
+#elif defined(__has_feature)
+#if !__has_feature(address_sanitizer)
+            if (ms > 210.0) { printf("median 10M 超时：%.1f ms > 210 ms\n", ms); fails++; }
+#endif
+#endif
+            free(t); free(r);
+        }
     }
 
     printf("fails=%d\n", fails);

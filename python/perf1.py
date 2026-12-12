@@ -33,6 +33,8 @@ for _name in ("p1_binary_search", "p1_lower_bound", "p1_upper_bound"):
 
 _LIB.p1_kth_smallest.argtypes = [_I, _SZ, _SZ]
 _LIB.p1_kth_smallest.restype = ctypes.c_int
+_LIB.p1_median.argtypes = [_I, _SZ]
+_LIB.p1_median.restype = ctypes.c_int
 _LIB.p1_top_k.argtypes = [_I, _SZ, _I, _SZ]
 _LIB.p1_top_k.restype = None
 _LIB.p1_merge_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
@@ -73,6 +75,11 @@ def search(seq, key):
 def kth(seq, k):
     a = _arr(seq)
     return _LIB.p1_kth_smallest(a, len(seq), k)
+
+
+def median(seq):
+    a = _arr(seq)
+    return _LIB.p1_median(a, len(seq))
 
 
 def top_k(seq, k):

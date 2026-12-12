@@ -510,6 +510,34 @@ long p1_find_missing(const int *a, size_t n, int lo, int hi) {
     return r;
 }
 
+/* 中位数：两轮基数选择。高 16 位分桶定位，再在目标桶内按低 16 位定位；
+   两遍顺序扫描，与重复值多少无关，时间稳定 */
+int p1_median(const int *a, size_t n) {
+    if (n == 0) return 0;
+    size_t k = (n - 1) / 2; /* 偶数个取中间两个里的前一个 */
+    size_t *cnt = (size_t *)calloc(65536, sizeof(size_t));
+    if (!cnt) return 0;
+    for (size_t i = 0; i < n; i++)
+        cnt[((unsigned)a[i] ^ 0x80000000u) >> 16]++;
+    size_t acc = 0, hi16 = 0;
+    for (; hi16 < 65536; hi16++) {
+        if (k < acc + cnt[hi16]) break;
+        acc += cnt[hi16];
+    }
+    memset(cnt, 0, 65536 * sizeof(size_t));
+    for (size_t i = 0; i < n; i++) {
+        unsigned u = (unsigned)a[i] ^ 0x80000000u;
+        if ((u >> 16) == hi16) cnt[u & 0xffffu]++;
+    }
+    size_t lo16 = 0;
+    for (; lo16 < 65536; lo16++) {
+        if (k < acc + cnt[lo16]) break;
+        acc += cnt[lo16];
+    }
+    free(cnt);
+    return (int)(((unsigned)(hi16 << 16) | (unsigned)lo16) ^ 0x80000000u);
+}
+
 /* 快速选择：每次复制整个数组再排 */
 int p1_quickselect(int *a, size_t n, size_t k) {
     if (n == 0 || k >= n) return 0;

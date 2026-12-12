@@ -64,6 +64,7 @@ long p1_find_rotation(const int *a, size_t n);
 long p1_find_missing(const int *a, size_t n, int lo, int hi);
 
 /* ---- 第二批：选择与排名 ---- */
+int    p1_median(const int *a, size_t n);
 int    p1_quickselect(int *a, size_t n, size_t k);
 int    p1_median_of_medians(const int *a, size_t n);
 size_t p1_nth_element(int *a, size_t n, size_t k);
