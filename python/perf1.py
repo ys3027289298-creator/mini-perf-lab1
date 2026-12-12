@@ -53,6 +53,10 @@ _LIB.p1_count_inversions.argtypes = [_I, _SZ]
 _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
+_LIB.p1_find_rotation.argtypes = [_I, _SZ]
+_LIB.p1_find_rotation.restype = _LG
+_LIB.p1_find_rotation_naive.argtypes = [_I, _SZ]
+_LIB.p1_find_rotation_naive.restype = _LG
 
 
 def _arr(seq):
@@ -97,3 +101,15 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def find_rotation(seq):
+    """旋转有序数组的旋转位数（最小值下标），O(log n)，兼容重复值。"""
+    a = _arr(seq)
+    return _LIB.p1_find_rotation(a, len(seq))
+
+
+def find_rotation_naive(seq):
+    """线性扫描基线，供对拍。"""
+    a = _arr(seq)
+    return _LIB.p1_find_rotation_naive(a, len(seq))

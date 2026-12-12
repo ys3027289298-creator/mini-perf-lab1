@@ -17,14 +17,31 @@ build/$(MODE):
 build/$(MODE)/perf1.o: src/perf1.c | build/$(MODE)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
-	$(CC) -shared $< $(LDFLAGS) -o $@
+build/$(MODE)/rotation_opt.o: src/rotation_opt.c | build/$(MODE)
+	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
-	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
+build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o build/$(MODE)/rotation_opt.o
+	$(CC) -shared $^ $(LDFLAGS) -o $@
 
-test: all
+build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o build/$(MODE)/rotation_opt.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o build/$(MODE)/rotation_opt.o $(LDFLAGS) -o $@
+
+build/$(MODE)/test_rotation: tests/test_rotation.c build/$(MODE)/rotation_opt.o build/$(MODE)/perf1.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o build/$(MODE)/rotation_opt.o $(LDFLAGS) -o $@
+
+build/$(MODE)/rotation_bench: bench/rotation_bench.c build/$(MODE)/rotation_opt.o build/$(MODE)/perf1.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o build/$(MODE)/rotation_opt.o $(LDFLAGS) -o $@
+
+test: all build/$(MODE)/test_rotation
 	./build/$(MODE)/test_perf1
+	./build/$(MODE)/test_rotation
+	python3 -I tests/test_rotation.py
+
+test-rotation: build/$(MODE)/test_rotation
+	./build/$(MODE)/test_rotation
+
+bench-rotation: build/$(MODE)/rotation_bench
+	./build/$(MODE)/rotation_bench
 
 bench: all
 	python3 bench/bench.py
@@ -34,4 +51,4 @@ clean:
 
 -include $(wildcard build/*/*.d)
 
-.PHONY: all test bench clean
+.PHONY: all test test-rotation bench bench-rotation clean

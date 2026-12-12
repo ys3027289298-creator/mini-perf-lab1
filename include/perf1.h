@@ -61,6 +61,7 @@ long p1_last_le(const int *a, size_t n, int key);
 size_t p1_count_in_range(const int *a, size_t n, int lo, int hi);
 long p1_find_peak(const int *a, size_t n);
 long p1_find_rotation(const int *a, size_t n);
+long p1_find_rotation_naive(const int *a, size_t n);
 long p1_find_missing(const int *a, size_t n, int lo, int hi);
 
 /* ---- 第二批：选择与排名 ---- */

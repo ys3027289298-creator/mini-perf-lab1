@@ -490,11 +490,8 @@ long p1_find_peak(const int *a, size_t n) {
     return -1;
 }
 
-long p1_find_rotation(const int *a, size_t n) {
-    if (n < 2) return 0;
-    for (size_t i = 1; i < n; i++) if (a[i] < a[i - 1]) return (long)i;
-    return 0;
-}
+/* p1_find_rotation 已移至 rotation_opt.c：与右端比较的二分查找，兼容重复值；
+   旧线性扫描保留为同文件的 p1_find_rotation_naive 作对拍与基线 */
 
 long p1_find_missing(const int *a, size_t n, int lo, int hi) {
     size_t w = (size_t)(hi - lo + 1);
