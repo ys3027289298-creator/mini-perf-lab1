@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include "perf1.h"
 
 static int cmp_int(const void *a, const void *b) {
@@ -100,6 +101,31 @@ int main(void) {
         printf("subset %d (expect 1)\n", p1_is_subset(u1, 2, u2, 4) + 1);
         int ss[8] = {1, 3, 5, 7, 9, 11, 13, 15};
         printf("interp 9 -> %ld\n", p1_interpolation_search(ss, 8, 9));
+        /* 插值查找回归：命中/未中/单元素/小于最小值/极值跨度 */
+        {
+            int one[1] = {7};
+            if (p1_interpolation_search(one, 1, 7) != 0) { printf("interp 单元素命中不对\n"); fails++; }
+            if (p1_interpolation_search(one, 1, 8) != -1) { printf("interp 单元素未中不对\n"); fails++; }
+            if (p1_interpolation_search(ss, 8, 0) != -1) { printf("interp 小于最小值应返回 -1\n"); fails++; }
+            if (p1_interpolation_search(ss, 8, 16) != -1) { printf("interp 大于最大值应返回 -1\n"); fails++; }
+            if (p1_interpolation_search(ss, 0, 5) != -1) { printf("interp 空序列应返回 -1\n"); fails++; }
+            /* 值域跨度超过 int 一半时，key-a[lo] 与 a[hi]-a[lo] 曾在 int 内溢出，
+               估计飞到区间外，把存在的值报成 -1 */
+            int ex[5] = {INT_MIN, -100, 0, 100, INT_MAX};
+            for (int i = 0; i < 5; i++) {
+                long r = p1_interpolation_search(ex, 5, ex[i]);
+                if (r < 0 || ex[r] != ex[i]) { printf("interp 极值 %d 找不到\n", ex[i]); fails++; }
+            }
+            /* 偏态分布：值挤在一头，每个元素都要能找到，缺席值一律 -1 */
+            int sk[512];
+            for (int i = 0; i < 512; i++) sk[i] = (i < 500) ? i % 7 : 1000000 + i;
+            for (int i = 0; i < 512; i++) {
+                long r = p1_interpolation_search(sk, 512, sk[i]);
+                if (r < 0 || sk[r] != sk[i]) { printf("interp 偏态分布漏找 %d\n", sk[i]); fails++; break; }
+            }
+            if (p1_interpolation_search(sk, 512, 8) != -1) { printf("interp 偏态缺席值误判\n"); fails++; }
+            if (p1_interpolation_search(sk, 512, 999999) != -1) { printf("interp 偏态缺席值误判\n"); fails++; }
+        }
         printf("expo 13 -> %ld\n", p1_exponential_search(ss, 8, 13));
         printf("ternary 9 -> %ld\n", p1_ternary_search(ss, 8, 9));
         printf("first_ge 8 -> %ld\n", p1_first_ge(ss, 8, 8));

@@ -421,13 +421,22 @@ int p1_is_subset(const int *a, size_t na, const int *b, size_t nb) {
     return i == na;
 }
 
+/* 插值查找：均匀分布下一两步命中。两点防护：
+   1. 分子分母按 64/128 位算，key-a[lo]、a[hi]-a[lo] 在 int 内会溢出，
+      一溢出估计就飞到区间外，原有的 pos>=n 直接 break 会把存在的值报成 -1；
+   2. 估计落点太贴边（这一步缩不动区间）时改用二分，
+      否则值挤在一头时每次只挪一格，退化成 O(n)。 */
 long p1_interpolation_search(const int *a, size_t n, int key) {
     if (n == 0) return -1;
     size_t lo = 0, hi = n - 1;
     while (lo <= hi && key >= a[lo] && key <= a[hi]) {
         if (a[hi] == a[lo]) return (a[lo] == key) ? (long)lo : -1;
-        size_t pos = lo + (size_t)((double)(key - a[lo]) * (double)(hi - lo) / (double)(a[hi] - a[lo]));
-        if (pos >= n) break;
+        size_t span = hi - lo;
+        unsigned long long num = (unsigned long long)((long long)key - (long long)a[lo]);
+        unsigned long long den = (unsigned long long)((long long)a[hi] - (long long)a[lo]);
+        size_t pos = lo + (size_t)((unsigned __int128)num * span / den);
+        if (pos - lo < span / 4 || hi - pos < span / 4)
+            pos = lo + span / 2;   /* 落点贴边、缩不动，退为二分 */
         if (a[pos] == key) return (long)pos;
         if (a[pos] < key) lo = pos + 1;
         else { if (pos == 0) break; hi = pos - 1; }
