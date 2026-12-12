@@ -101,10 +101,18 @@ long p1_binary_search(const int *a, size_t n, int key) {
     return r;
 }
 
+/* 半开区间二分：找第一个 a[i] >= key，O(log n)；
+   key 比最小值小返回 0，比最大值大返回 n。
+   分支写成条件表达式，便于编译器生成 cmov，避免分支预测失误。 */
 long p1_lower_bound(const int *a, size_t n, int key) {
-    long r = (long)n;
-    for (size_t i = 0; i < n; i++) if (a[i] >= key) { r = (long)i; break; }
-    return r;
+    size_t lo = 0, len = n;
+    while (len > 0) {
+        size_t half = len / 2;
+        size_t mid = lo + half;
+        if (a[mid] < key) { lo = mid + 1; len = len - half - 1; }
+        else               { len = half; }
+    }
+    return (long)lo;
 }
 
 long p1_upper_bound(const int *a, size_t n, int key) {

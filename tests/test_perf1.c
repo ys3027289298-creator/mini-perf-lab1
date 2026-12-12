@@ -38,6 +38,21 @@ int main(void) {
     printf("binary_search 37 -> %ld\n", p1_binary_search(work, N, work[10]));
     printf("lower_bound 0 -> %ld\n", p1_lower_bound(work, N, 0));
     printf("upper_bound 0 -> %ld\n", p1_upper_bound(work, N, 0));
+    /* lower_bound 五项规格：返回第一个 a[pos] >= key 的位置 */
+    {
+        const int *s = work;  /* 上面已 bubble_sort，升序 */
+        for (int k = s[0] - 2; k <= s[N - 1] + 2; k++) {
+            long pos = p1_lower_bound(s, N, k);
+            if (pos < 0 || (size_t)pos > N) { printf("lower_bound 越界 key=%d pos=%ld\n", k, pos); fails++; }
+            if (pos < N && s[pos] < k)             { printf("lower_bound 位置值小于阈值 key=%d\n", k); fails++; }
+            if (pos > 0 && s[pos - 1] >= k)        { printf("lower_bound 前一位置未小于阈值 key=%d\n", k); fails++; }
+        }
+        if (p1_lower_bound(s, N, s[0] - 1) != 0)   { printf("lower_bound 阈值小于最小值应返回 0\n"); fails++; }
+        if (p1_lower_bound(s, N, s[N - 1] + 1) != N) { printf("lower_bound 阈值大于最大值应返回长度\n"); fails++; }
+        if (p1_lower_bound(s, 0, 0) != 0)          { printf("lower_bound 空数组应返回 0\n"); fails++; }
+        int dup[6] = {1, 2, 2, 2, 3, 4};
+        if (p1_lower_bound(dup, 6, 2) != 1)        { printf("lower_bound 重复值应返回首个位置\n"); fails++; }
+    }
     printf("kth 10 -> %d\n", p1_kth_smallest(work, N, 10));
     p1_top_k(work, N, out, 3);
     printf("top3 %d %d %d\n", out[0], out[1], out[2]);
