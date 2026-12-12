@@ -27,6 +27,20 @@ for _name in ("p1_bubble_sort", "p1_insertion_sort", "p1_selection_sort",
     getattr(_LIB, _name).argtypes = [_I, _SZ]
     getattr(_LIB, _name).restype = None
 
+# 大规模快排序路径：p1_fast_sort 是新内核；p1_radix_sort 已转调该内核。
+for _name in ("p1_fast_sort", "p1_radix_sort", "p1_radix_sort_naive",
+              "p1_shell_sort", "p1_cycle_sort"):
+    try:
+        getattr(_LIB, _name).argtypes = [_I, _SZ]
+        getattr(_LIB, _name).restype = None
+    except AttributeError:
+        pass
+try:
+    _LIB.p1_fast_cutoff.argtypes = []
+    _LIB.p1_fast_cutoff.restype = ctypes.c_int
+except AttributeError:
+    pass
+
 for _name in ("p1_binary_search", "p1_lower_bound", "p1_upper_bound"):
     getattr(_LIB, _name).argtypes = [_I, _SZ, ctypes.c_int]
     getattr(_LIB, _name).restype = _LG
@@ -60,9 +74,49 @@ def _arr(seq):
 
 
 def sort(kind, seq):
+    if kind == "fast":
+        return sort_fast(seq)
     a = _arr(seq)
     getattr(_LIB, "p1_%s_sort" % kind)(a, len(seq))
     return list(a)
+
+
+def sort_fast(seq):
+    """新高速内核的 list 路径：list 进、C 就地排、list 出。"""
+    a = _arr(seq)
+    _LIB.p1_fast_sort(a, len(seq))
+    return list(a)
+
+
+def sort_fast_buffer(buf):
+    """零拷贝原生缓冲路径：buf 必须是 array('i')，整块交给 C 就地排序。
+
+    27M/54M 验收计时走这条路径，避免千万级 Python int 的封送开销；
+    返回同一个 buf（已被就地排成升序）。
+    """
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("sort_fast_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    _LIB.p1_fast_sort(ptr, len(buf))
+    return buf
+
+
+def radix_sort_buffer(buf):
+    """既有 p1_radix_sort 入口（现已转调同一快内核）的零拷贝路径。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("radix_sort_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    _LIB.p1_radix_sort(ptr, len(buf))
+    return buf
+
+
+def fast_cutoff():
+    try:
+        return int(_LIB.p1_fast_cutoff())
+    except AttributeError:
+        return -1
 
 
 def search(seq, key):

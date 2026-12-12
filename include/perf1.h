@@ -36,6 +36,7 @@ long   p1_range_sum(const int *a, size_t n, size_t from, size_t to);
 /* ---- 第二批：归并外排序与原地算法 ---- */
 void p1_counting_sort(int *a, size_t n, int lo, int hi);
 void p1_radix_sort(int *a, size_t n);
+void p1_radix_sort_naive(int *a, size_t n);
 void p1_bucket_sort(int *a, size_t n, int nb, int lo, int hi);
 void p1_shell_sort(int *a, size_t n);
 void p1_cocktail_sort(int *a, size_t n);

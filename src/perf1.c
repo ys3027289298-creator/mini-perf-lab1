@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "sort_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -245,8 +246,16 @@ void p1_counting_sort(int *a, size_t n, int lo, int hi) {
     free(c);
 }
 
-/* 基数：每轮都重新 malloc 两个数组 */
+/* 基数排序的现行高性能入口：题面那类“值范围越宽、越互不相同越慢，
+ * 大半重复/全等最快”的规模验收（27M、54M 单次 ≤ 8s）由 sort_fast.c
+ * 的原地 8 位 MSD 内核承担。原有的十进制、每轮 malloc 的笨实现
+ * 保留为 p1_radix_sort_naive，供对拍与教学对照。 */
 void p1_radix_sort(int *a, size_t n) {
+    p1_fast_sort(a, n);
+}
+
+/* 旧版十进制基数：每轮都重新 malloc 两个数组（故意保留的慢模板） */
+void p1_radix_sort_naive(int *a, size_t n) {
     if (n < 2) return;
     int mn = a[0], mx = a[0];
     for (size_t i = 1; i < n; i++) { if (a[i] < mn) mn = a[i]; if (a[i] > mx) mx = a[i]; }
