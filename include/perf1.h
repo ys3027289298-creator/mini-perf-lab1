@@ -21,8 +21,14 @@ void p1_top_k(const int *a, size_t n, int *out, size_t k);
 size_t p1_merge_sorted(const int *a, size_t na, const int *b, size_t nb, int *out);
 
 /* 去重 */
+/* p1_dedup_sorted / p1_dedup_hash 均保留原有“稳定去重”语义：
+ * 输出保留每个值第一次出现的位置，是输入的子序列。 */
 size_t p1_dedup_sorted(const int *a, size_t n, int *out);
 size_t p1_dedup_hash(const int *a, size_t n, int *out);
+/* 旧的二次实现，保留作对拍与基线 */
+size_t p1_dedup_sorted_naive(const int *a, size_t n, int *out);
+size_t p1_dedup_hash_naive(const int *a, size_t n, int *out);
+size_t p1_stable_dedup_naive(const int *a, size_t n, int *out);
 
 /* 区间与统计 */
 void   p1_partition(int *a, size_t n, int pivot, size_t *nless);

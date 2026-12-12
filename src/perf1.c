@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "dedup_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -151,6 +152,12 @@ size_t p1_merge_sorted(const int *a, size_t na, const int *b, size_t nb, int *ou
 /* ---- 去重 ---- */
 
 size_t p1_dedup_sorted(const int *a, size_t n, int *out) {
+    /* 生产路径：稳定去重（见 dedup_fast.c）。此实现从不假设输入有序，
+     * 与 p1_dedup_hash 语义相同，保留第一次出现的位置。 */
+    return p1_dedup_stable_fast(a, n, out);
+}
+
+size_t p1_dedup_sorted_naive(const int *a, size_t n, int *out) {
     size_t m = 0;
     for (size_t i = 0; i < n; i++) {
         int seen = 0;
@@ -161,11 +168,27 @@ size_t p1_dedup_sorted(const int *a, size_t n, int *out) {
 }
 
 size_t p1_dedup_hash(const int *a, size_t n, int *out) {
+    /* 生产路径：稳定去重，保留第一次出现的位置（见 dedup_fast.c）。
+     * 名字沿用旧 ABI；旧的逐元素二次实现见 p1_dedup_hash_naive，供对拍。 */
+    return p1_dedup_stable_fast(a, n, out);
+}
+
+size_t p1_dedup_hash_naive(const int *a, size_t n, int *out) {
     size_t m = 0;
     for (size_t i = 0; i < n; i++) {
         int seen = 0;
         for (size_t j = 0; j < i; j++) if (a[j] == a[i]) { seen = 1; break; }
         if (!seen) out[m++] = a[i];
+    }
+    return m;
+}
+
+size_t p1_stable_dedup_naive(const int *a, size_t n, int *out) {
+    size_t m = 0;
+    for (size_t i = 0; i < n; i++) {
+        size_t j = 0;
+        for (; j < m; j++) if (out[j] == a[i]) break;
+        if (j == m) out[m++] = a[i];
     }
     return m;
 }
