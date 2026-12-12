@@ -54,6 +54,19 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+# ---- 缺数查找快内核（perf lab 1 验收任务）----
+_LIB.p1_find_missing.argtypes = [_I, _SZ, ctypes.c_int, ctypes.c_int]
+_LIB.p1_find_missing.restype = _LG
+_LIB.p1_find_missing_fast.argtypes = [_I, _SZ, ctypes.c_int, ctypes.c_int]
+_LIB.p1_find_missing_fast.restype = ctypes.c_int
+_LIB.p1_find_missing_marker.argtypes = [_I, _SZ, ctypes.c_int, ctypes.c_int,
+                                       ctypes.POINTER(ctypes.c_int)]
+_LIB.p1_find_missing_marker.restype = ctypes.c_int
+_LIB.p1_missing_kernel_name.argtypes = []
+_LIB.p1_missing_kernel_name.restype = ctypes.c_char_p
+_LIB.p1_missing_force_kernel.argtypes = [ctypes.c_char_p]
+_LIB.p1_missing_force_kernel.restype = ctypes.c_char_p
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +110,56 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+# ---- 缺数查找 ----
+
+def find_missing(seq, lo, hi):
+    """从 list/tuple 找 [lo, hi] 中唯一缺失的数（会复制成 C 数组）。
+
+    契约：seq 含 n 个互不相同的 int，区间宽 n+1，恰缺一个。
+    走 p1_find_missing：契约形状下内部转调 XOR 快内核。
+    """
+    a = _arr(seq)
+    return int(_LIB.p1_find_missing(a, len(seq), lo, hi))
+
+
+def find_missing_buffer(buf, lo, hi):
+    """原生缓冲路径：buf 是 array('i')，整块零拷贝交给 C，只计一次调用。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("find_missing_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    return int(_LIB.p1_find_missing(ptr, len(buf), lo, hi))
+
+
+def find_missing_fast_buffer(buf, lo, hi):
+    """直接调用 XOR 快内核符号（不经 p1_find_missing 的宽度分支）。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("find_missing_fast_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    return int(_LIB.p1_find_missing_fast(ptr, len(buf), lo, hi))
+
+
+def find_missing_marker_buffer(buf, lo, hi):
+    """字节标记参考实现（两趟扫描、O(w) 字节），仅供对拍。"""
+    import array as _array
+    if not isinstance(buf, _array.array) or buf.typecode != "i":
+        raise TypeError("find_missing_marker_buffer 需要 array('i')")
+    ptr = ctypes.cast(buf.buffer_info()[0], _I)
+    ok = ctypes.c_int(0)
+    got = int(_LIB.p1_find_missing_marker(ptr, len(buf), lo, hi, ctypes.byref(ok)))
+    return got if ok.value else None
+
+
+def missing_kernel():
+    """当前选中的缺数内核名：avx512 / avx2 / scalar。"""
+    return _LIB.p1_missing_kernel_name().decode("ascii", "replace")
+
+
+def missing_force_kernel(name):
+    """强制内核（"scalar"/"avx2"/"avx512"）；传 None 恢复自动分派。
+    返回实际生效的内核名。"""
+    raw = None if name is None else name.encode("ascii")
+    return _LIB.p1_missing_force_kernel(raw).decode("ascii", "replace")

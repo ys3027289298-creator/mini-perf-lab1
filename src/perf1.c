@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "missing_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -497,15 +498,27 @@ long p1_find_rotation(const int *a, size_t n) {
 }
 
 long p1_find_missing(const int *a, size_t n, int lo, int hi) {
-    size_t w = (size_t)(hi - lo + 1);
+    if (hi < lo) return -1;
+    /* 宽度用 int64 计算：hi - lo 直接在 int 域会溢出（INT_MIN..INT_MAX）。 */
+    unsigned long long w = (unsigned long long)((long long)hi - (long long)lo + 1);
     if (w <= n) return -1;
-    unsigned char *seen = (unsigned char *)calloc(w, 1);
-    if (!seen) return -1;
-    for (size_t i = 0; i < n; i++) {
-        if (a[i] >= lo && a[i] <= hi) seen[a[i] - lo] = 1;
+    if (w == (unsigned long long)n + 1ULL) {
+        /* 题面契约：n 个互不相同的数恰好覆盖 [lo,hi] 去掉一个。
+         * 走单趟 XOR 快内核（16M/32M 档的时限由它保证）。 */
+        return (long)p1_find_missing_fast((const int32_t *)a, n,
+                                          (int32_t)lo, (int32_t)hi);
     }
+    /* 区间比输入多不止一个空位：保留字节标记的一般语义，找第一个未标记值。 */
+    unsigned char *seen = (unsigned char *)calloc((size_t)w, 1);
+    if (!seen) return -1;
     long r = -1;
-    for (size_t i = 0; i < w; i++) if (!seen[i]) { r = (long)(lo + (int)i); break; }
+    for (size_t i = 0; i < n; i++) {
+        long long d = (long long)a[i] - (long long)lo;
+        if (d >= 0 && (unsigned long long)d < w) seen[(size_t)d] = 1;
+    }
+    for (unsigned long long i = 0; i < w; i++) {
+        if (!seen[(size_t)i]) { r = (long)((long long)lo + (long long)i); break; }
+    }
     free(seen);
     return r;
 }

@@ -2,10 +2,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include "perf1.h"
+#include "missing_fast.h"
 
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
     return (x > y) - (x < y);
+}
+
+/* 缺数查找：wrapper 与 XOR 快内核都必须返回唯一缺失值。 */
+static void check_missing_case(const int *a, int n, int lo, int hi,
+                               int want, int *fails) {
+    long r = p1_find_missing(a, (size_t)n, lo, hi);
+    int rf = p1_find_missing_fast((const int32_t *)a, (size_t)n,
+                                  (int32_t)lo, (int32_t)hi);
+    if (r != (long)want || rf != want) {
+        printf("missing 用例失败 n=%d [%d,%d] want=%d wrapper=%ld fast=%d\n",
+               n, lo, hi, want, r, rf);
+        (*fails)++;
+    }
 }
 
 static int is_sorted(const int *a, size_t n) {
@@ -111,6 +125,18 @@ int main(void) {
         printf("rotation %ld (expect 2)\n", p1_find_rotation(rt, 5));
         int ms[4] = {1, 2, 4, 5};
         printf("missing %ld (expect 3)\n", p1_find_missing(ms, 4, 1, 5));
+        /* 缺数五条验收的 C 侧最小集；穷尽网格见 tests/test_missing.c */
+        check_missing_case(ms, 4, 1, 5, 3, &fails);
+        int mm_min[2] = {2, 3};    check_missing_case(mm_min, 2, 1, 3, 1, &fails);
+        int mm_mid[2] = {1, 3};    check_missing_case(mm_mid, 2, 1, 3, 2, &fails);
+        int mm_max[2] = {1, 2};    check_missing_case(mm_max, 2, 1, 3, 3, &fails);
+        int mz_min[2] = {1, 2};    check_missing_case(mz_min, 2, 0, 2, 0, &fails);
+        int mz_mid[2] = {0, 2};    check_missing_case(mz_mid, 2, 0, 2, 1, &fails);
+        int mz_max[2] = {0, 1};    check_missing_case(mz_max, 2, 0, 2, 2, &fails);
+        int mc_min[2] = {0, 1};     check_missing_case(mc_min, 2, -1, 1, -1, &fails);
+        int mc_mid[2] = {-1, 1};   check_missing_case(mc_mid, 2, -1, 1, 0, &fails);
+        int mc_max[2] = {-1, 0};   check_missing_case(mc_max, 2, -1, 1, 1, &fails);
+        printf("missing fast kernel=%s\n", p1_missing_kernel_name());
         printf("quickselect k2 %d\n", p1_quickselect(ss, 8, 2));
         printf("medofmed %d\n", p1_median_of_medians(ss, 8));
         int nth[8];
