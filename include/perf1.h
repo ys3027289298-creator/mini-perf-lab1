@@ -49,6 +49,8 @@ void p1_cycle_sort(int *a, size_t n);
 size_t p1_union_sorted(const int *a, size_t na, const int *b, size_t nb, int *out);
 size_t p1_intersect_sorted(const int *a, size_t na, const int *b, size_t nb, int *out);
 size_t p1_diff_sorted(const int *a, size_t na, const int *b, size_t nb, int *out);
+/* 旧的多重集逐个配对版本，保留作对拍与基线（见 diff_fast.h） */
+size_t p1_diff_sorted_naive(const int *a, size_t na, const int *b, size_t nb, int *out);
 size_t p1_symdiff_sorted(const int *a, size_t na, const int *b, size_t nb, int *out);
 int    p1_is_subset(const int *a, size_t na, const int *b, size_t nb);
 

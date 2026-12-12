@@ -17,17 +17,31 @@ build/$(MODE):
 build/$(MODE)/perf1.o: src/perf1.c | build/$(MODE)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
-	$(CC) -shared $< $(LDFLAGS) -o $@
+build/$(MODE)/diff_fast.o: src/diff_fast.c | build/$(MODE)
+	$(CC) $(CFLAGS) -c $< -o $@
 
-build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
-	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
+build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o build/$(MODE)/diff_fast.o
+	$(CC) -shared $^ $(LDFLAGS) -o $@
 
-test: all
+build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o build/$(MODE)/diff_fast.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o build/$(MODE)/diff_fast.o $(LDFLAGS) -o $@
+
+build/$(MODE)/test_diff: tests/test_diff.c build/$(MODE)/diff_fast.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/diff_fast.o $(LDFLAGS) -o $@
+
+test: all build/$(MODE)/test_diff
 	./build/$(MODE)/test_perf1
+	./build/$(MODE)/test_diff
+
+test-diff: build/$(MODE)/test_diff
+	./build/$(MODE)/test_diff
+	python3 -I tests/test_diff.py
 
 bench: all
 	python3 bench/bench.py
+
+bench-diff: all
+	python3 -I bench/bench_diff.py
 
 clean:
 	rm -rf build

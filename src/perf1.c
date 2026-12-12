@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "diff_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -391,14 +392,10 @@ size_t p1_intersect_sorted(const int *a, size_t na, const int *b, size_t nb, int
     return m;
 }
 
+/* 集合差：ABI 不变，转调单趟归并快内核（集合语义，整段相等值一起跳过）；
+   旧的多重集逐个配对实现保留为 p1_diff_sorted_naive，见 src/diff_fast.c */
 size_t p1_diff_sorted(const int *a, size_t na, const int *b, size_t nb, int *out) {
-    size_t i = 0, j = 0, m = 0;
-    while (i < na) {
-        if (j < nb && b[j] < a[i]) j++;
-        else if (j < nb && b[j] == a[i]) { i++; j++; }
-        else out[m++] = a[i++];
-    }
-    return m;
+    return p1_diff_sorted_fast(a, na, b, nb, out);
 }
 
 size_t p1_symdiff_sorted(const int *a, size_t na, const int *b, size_t nb, int *out) {

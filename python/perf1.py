@@ -54,6 +54,12 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+# ---- 有序集合差：单次 C 调用，out 按两序列长度之和分配 ----
+_LIB.p1_diff_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_diff_sorted.restype = _SZ
+_LIB.p1_diff_sorted_naive.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_diff_sorted_naive.restype = _SZ
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +103,43 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def diff_sorted(a, b):
+    """有序序列集合差：返回 a 中出现、b 中不出现的不同值（升序、去重）。"""
+    ca, cb = _arr(a), _arr(b)
+    out = (ctypes.c_int * (len(a) + len(b)))()
+    n = _LIB.p1_diff_sorted(ca, len(a), cb, len(b), out)
+    return list(out)[:n]
+
+
+def diff_sorted_naive(a, b):
+    """旧的多重集逐个配对路径，仅留作对拍与基线（结果可能含重复）。"""
+    ca, cb = _arr(a), _arr(b)
+    out = (ctypes.c_int * (len(a) + len(b)))()
+    n = _LIB.p1_diff_sorted_naive(ca, len(a), cb, len(b), out)
+    return list(out)[:n]
+
+
+def diff_sorted_buffer(ca, cb, out=None):
+    """零拷贝路径：入参为 array('i')，out 按两序列长度之和分配，返回 (out, n)。
+
+    输出缓冲走 ctypes 的裸分配（malloc，不预清零）：array('i', bytes(...))
+    会把 72MB 逐页写零并触发缺页，光分配就比内核本身慢几倍；内核只写前 n 个
+    元素，未触达的页根本不会落地。返回的 out 是 ctypes 数组，取前 n 个元素用
+    out[:n]；调用方也可传入复用的缓冲，稳态下计时只剩一次 C 调用。
+    """
+    import array
+    if not (isinstance(ca, array.array) and isinstance(cb, array.array)):
+        raise TypeError("ca、cb 必须是 array('i')")
+    cap = len(ca) + len(cb)
+    if out is None:
+        out = (ctypes.c_int * cap)()
+    elif len(out) < cap:
+        raise ValueError("out 容量需 >= len(ca) + len(cb)")
+    n = _LIB.p1_diff_sorted(
+        (ctypes.c_int * len(ca)).from_buffer(ca), len(ca),
+        (ctypes.c_int * len(cb)).from_buffer(cb), len(cb),
+        out,
+    )
+    return out, n

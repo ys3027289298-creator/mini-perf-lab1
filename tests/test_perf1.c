@@ -96,6 +96,14 @@ int main(void) {
         printf("union %zu (%d)\n", p1_union_sorted(u1, 4, u2, 4, uo), uo[0] == 1);
         printf("intersect %zu (expect 2)\n", p1_intersect_sorted(u1, 4, u2, 4, uo));
         printf("diff %zu (expect 2)\n", p1_diff_sorted(u1, 4, u2, 4, uo));
+        /* 集合语义回归：a 有重复、b 拿走部分值时，结果必须去重 */
+        int da[10] = {1,1,2,2,3,3,4,4,5,5}, db[3] = {1,2,3}, dgot[16];
+        size_t dn = p1_diff_sorted(da, 10, db, 3, dgot);
+        int dexpect[2] = {4, 5};
+        if (dn != 2 || memcmp(dgot, dexpect, sizeof dexpect)) {
+            printf("diff 集合语义不对: 得到 %zu 个元素\n", dn); fails++;
+        }
+        if (p1_diff_sorted(da, 10, da, 10, dgot) != 0) { printf("diff 自身应为空\n"); fails++; }
         printf("symdiff %zu (expect 4)\n", p1_symdiff_sorted(u1, 4, u2, 4, uo));
         printf("subset %d (expect 1)\n", p1_is_subset(u1, 2, u2, 4) + 1);
         int ss[8] = {1, 3, 5, 7, 9, 11, 13, 15};
