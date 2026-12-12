@@ -54,6 +54,9 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+_LIB.p1_is_sorted.argtypes = [_I, _SZ]
+_LIB.p1_is_sorted.restype = ctypes.c_int
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +100,16 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def is_sorted(seq):
+    """判定 int 序列是否非降序（相等合法）。
+
+    传入已经是 c_int 数组（或其它 ctypes 数组）时零封送直接调用；
+    传入 list/tuple 时按本模块惯例先构造 c_int 数组。
+    n < 2 与全相等均返回 1，出现 a[i] > a[i+1] 返回 0。
+    """
+    if isinstance(seq, ctypes.Array):
+        return int(_LIB.p1_is_sorted(seq, len(seq)))
+    a = _arr(seq)
+    return int(_LIB.p1_is_sorted(a, len(seq)))

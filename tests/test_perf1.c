@@ -154,6 +154,44 @@ int main(void) {
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
     }
 
+    /* ---- is_sorted 任务书五样判据 + SIMD 块边界/对齐 fuzz ---- */
+    {
+        int unsorted[3] = {3, 1, 2};
+        int asc[5] = {1, 2, 3, 4, 5};
+        int equal[4] = {7, 7, 7, 7};
+        int one[1] = {42};
+        if (p1_is_sorted(unsorted, 3) != 0) { printf("is_sorted: 乱序必须返回 0\n"); fails++; }
+        if (p1_is_sorted(asc, 5) != 1)      { printf("is_sorted: 升序必须返回 1\n"); fails++; }
+        if (p1_is_sorted(equal, 4) != 1)    { printf("is_sorted: 全部相同必须返回 1\n"); fails++; }
+        if (p1_is_sorted(one, 1) != 1)       { printf("is_sorted: 只有一个数必须返回 1\n"); fails++; }
+        if (p1_is_sorted(asc, 0) != 1)       { printf("is_sorted: 空序列应返回 1\n"); fails++; }
+        for (size_t n = 1; n <= 130; n++) {
+            size_t bytes = ((n + 16) * sizeof(int) + 63u) & ~(size_t)63u;
+            int *buf = (int *)aligned_alloc(64, bytes);
+            if (!buf) { printf("is_sorted: aligned_alloc 失败\n"); fails++; continue; }
+            for (int off = 0; off <= 4; off++) {
+                int *a = buf + off;
+                for (size_t i = 0; i < n; i++) a[i] = (int)i;
+                if (p1_is_sorted(a, n) != 1) {
+                    printf("is_sorted: 升序误报 n=%zu off=%d\n", n, off); fails++;
+                }
+                for (size_t bad = 0; bad + 1 < n; bad++) {
+                    for (size_t i = 0; i < n; i++) a[i] = (int)i;
+                    a[bad] = (int)n + 1; a[bad + 1] = 0;
+                    if (p1_is_sorted(a, n) != 0) {
+                        printf("is_sorted: 违例漏报 n=%zu bad=%zu off=%d\n", n, bad, off); fails++;
+                    }
+                }
+                for (size_t i = 0; i < n; i++) a[i] = 5;
+                if (p1_is_sorted(a, n) != 1) {
+                    printf("is_sorted: 全相等误报 n=%zu off=%d\n", n, off); fails++;
+                }
+            }
+            free(buf);
+        }
+        printf("is_sorted 五样判据 + 边界 fuzz 完成\n");
+    }
+
     printf("fails=%d\n", fails);
     return fails ? 1 : 0;
 }

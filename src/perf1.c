@@ -1,6 +1,9 @@
 #include "perf1.h"
 #include <stdlib.h>
 #include <string.h>
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
+#include <immintrin.h>
+#endif
 
 /* ---- 排序：全部故意写成最笨的版本 ---- */
 
@@ -642,9 +645,58 @@ int p1_prev_permutation(int *a, size_t n) {
     return 1;
 }
 
-int p1_is_sorted(const int *a, size_t n) {
+/* ---- is_sorted：两千四百万 int 量级的升序判定（非降序，相等合法） ----
+ * 朴素标量循环在全有序时也要把约 96MB 读完（基线采样 38ms）。
+ * 这里用运行时 CPU 分派的 SIMD 内核：每条向量指令一次比较 8（AVX2）
+ * 或 16（AVX-512）对相邻元素，某个完整块里出现 a[i] > a[i+1] 就立即
+ * 返回 0 —— 乱序在开头时第一个块即可退出。向量循环只处理完整块，
+ * 剩余不足一个向量的尾巴回退标量；不支持 SIMD 的平台用标量内核。
+ * 语义与旧实现逐位一致：空/单元素/全相等都返回 1。 */
+
+static int is_sorted_scalar(const int *a, size_t n) {
     for (size_t i = 1; i < n; i++) if (a[i - 1] > a[i]) return 0;
     return 1;
+}
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
+__attribute__((target("avx2")))
+static int is_sorted_avx2(const int *a, size_t n) {
+    size_t i = 0;
+    while (i + 8 < n) {
+        __m256i x = _mm256_loadu_si256((const __m256i *)(const void *)(a + i));
+        __m256i y = _mm256_loadu_si256((const __m256i *)(const void *)(a + i + 1));
+        __m256i gt = _mm256_cmpgt_epi32(x, y);
+        if (_mm256_movemask_ps(_mm256_castsi256_ps(gt)) != 0) return 0;
+        i += 8;
+    }
+    for (size_t j = i + 1; j < n; j++) if (a[j - 1] > a[j]) return 0;
+    return 1;
+}
+
+__attribute__((target("avx512f,avx512vl")))
+static int is_sorted_avx512(const int *a, size_t n) {
+    size_t i = 0;
+    while (i + 16 < n) {
+        __m512i x = _mm512_loadu_si512((const __m512i *)(const void *)(a + i));
+        __m512i y = _mm512_loadu_si512((const __m512i *)(const void *)(a + i + 1));
+        if (_mm512_cmpgt_epi32_mask(x, y) != 0) return 0;
+        i += 16;
+    }
+    for (size_t j = i + 1; j < n; j++) if (a[j - 1] > a[j]) return 0;
+    return 1;
+}
+#endif
+
+int p1_is_sorted(const int *a, size_t n) {
+    if (n < 2) return 1;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
+    __builtin_cpu_init();
+    if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512vl"))
+        return is_sorted_avx512(a, n);
+    if (__builtin_cpu_supports("avx2"))
+        return is_sorted_avx2(a, n);
+#endif
+    return is_sorted_scalar(a, n);
 }
 
 size_t p1_stable_dedup(const int *a, size_t n, int *out) {
