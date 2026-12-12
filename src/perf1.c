@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "keysort_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -700,12 +701,11 @@ size_t p1_merge_k(const int *a, size_t na, const int *b, size_t nb,
 }
 
 void p1_sort_by_key(int *keys, int *vals, size_t n) {
-    for (size_t i = 1; i < n; i++) {
-        int k = keys[i], v = vals[i];
-        size_t j = i;
-        while (j > 0 && keys[j - 1] > k) { keys[j] = keys[j - 1]; vals[j] = vals[j - 1]; j--; }
-        keys[j] = k; vals[j] = v;
-    }
+    /* 原实现是 keys/vals 同步搬动的稳定插入排序，结果正确但 O(n^2)，
+     * 两千一百万条无法在 57ms 内完成。委托给打包两级稳定基数快内核
+     * （src/keysort_fast.c）：(key,val) 始终整条一起搬，重复键稳定，
+     * 全等/已升序直接原样返回。ABI 与契约保持不变。 */
+    ks_sort_by_key(keys, vals, n);
 }
 
 size_t p1_left_rotate(int *a, size_t n, size_t k) {

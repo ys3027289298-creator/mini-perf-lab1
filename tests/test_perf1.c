@@ -147,7 +147,23 @@ int main(void) {
         printf("merge_k %zu\n", p1_merge_k(A, 4, B, 3, C, 3, mk));
         int sk[4] = {3, 1, 4, 2}, sv[4] = {30, 10, 40, 20};
         p1_sort_by_key(sk, sv, 4);
-        printf("sort_by_key %d %d %d %d\n", sk[0], sk[1], sk[2], sk[3]);
+        printf("sort_by_key %d %d %d %d (vals %d %d %d %d)\n",
+               sk[0], sk[1], sk[2], sk[3], sv[0], sv[1], sv[2], sv[3]);
+        if (sk[0] != 1 || sk[1] != 2 || sk[2] != 3 || sk[3] != 4 ||
+            sv[0] != 10 || sv[1] != 20 || sv[2] != 30 || sv[3] != 40) {
+            printf("sort_by_key 委托快内核后键值配对不对\n"); fails++;
+        }
+        /* 重复键稳定性回归：键相同时载荷必须保持原相对顺序 */
+        int dk[6] = {2, 1, 2, 1, 2, 1}, dv[6] = {0, 1, 2, 3, 4, 5};
+        p1_sort_by_key(dk, dv, 6);
+        if (!(dk[0] == 1 && dk[1] == 1 && dk[2] == 1 && dk[3] == 2 &&
+              dk[4] == 2 && dk[5] == 2 &&
+              dv[0] == 1 && dv[1] == 3 && dv[2] == 5 &&
+              dv[3] == 0 && dv[4] == 2 && dv[5] == 4)) {
+            printf("sort_by_key 重复键稳定性/配对不对: %d/%d %d/%d %d/%d\n",
+                   dk[0], dv[0], dk[1], dv[1], dk[2], dv[2]);
+            fails++;
+        }
         int lr[5] = {1, 2, 3, 4, 5};
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
