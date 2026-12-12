@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "perf1.h"
 
 static int cmp_int(const void *a, const void *b) {
@@ -152,6 +153,57 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+
+        /* last_le 五条性质：位置上的值不大于 key、后一个位置大于 key、
+           比最小值小返回 -1、比最大值大返回最后一个位置、一万次足够快 */
+        {
+            int v[10] = {1, 2, 2, 3, 5, 5, 5, 8, 9, 10};
+            int keys[] = {0, 1, 2, 4, 5, 7, 10, 11, 100};
+            for (size_t ki = 0; ki < sizeof(keys) / sizeof(keys[0]); ki++) {
+                int key = keys[ki];
+                long p = p1_last_le(v, 10, key);
+                if (key < v[0]) {
+                    if (p != -1) { printf("last_le %d: 应返回 -1，得到 %ld\n", key, p); fails++; }
+                    continue;
+                }
+                if (p < 0 || p >= 10 || v[p] > key) {
+                    printf("last_le %d: 位置 %ld 上的值不满足不大于\n", key, p); fails++;
+                    continue;
+                }
+                if (p + 1 < 10 && v[p + 1] <= key) {
+                    printf("last_le %d: 后一个位置仍不大于 key\n", key); fails++;
+                }
+            }
+            if (p1_last_le(v, 10, 100) != 9) { printf("last_le 超过最大值应给最后位置\n"); fails++; }
+            if (p1_last_le(v, 10, 0) != -1) { printf("last_le 低于最小值应给 -1\n"); fails++; }
+            enum { BN = 256, REPS = 10000, BATCH = 7 };
+            int *big = (int *)malloc((size_t)BN * sizeof(int));
+            for (int i = 0; i < BN; i++) big[i] = i * 2;
+            struct timespec t0, t1, t2;
+            long acc = 0;
+            for (int r = 0; r < REPS; r++) acc += p1_last_le(big, BN, r * 7 % 600 - 50);
+            double us = 1e18, lin_us = 1e18;
+            for (int b = 0; b < BATCH; b++) { /* 取若干批的最小值，排除调度干扰 */
+                clock_gettime(CLOCK_MONOTONIC, &t0);
+                for (int r = 0; r < REPS; r++) acc += p1_last_le(big, BN, r * 7 % 600 - 50);
+                clock_gettime(CLOCK_MONOTONIC, &t1);
+                for (int r = 0; r < REPS; r++) { /* 线性扫描作对照 */
+                    long q = -1;
+                    for (int i = 0; i < BN; i++) if (big[i] <= r * 7 % 600 - 50) q = i;
+                    acc += q;
+                }
+                clock_gettime(CLOCK_MONOTONIC, &t2);
+                double u = (double)(t1.tv_sec - t0.tv_sec) * 1e6 + (double)(t1.tv_nsec - t0.tv_nsec) / 1e3;
+                double v = (double)(t2.tv_sec - t1.tv_sec) * 1e6 + (double)(t2.tv_nsec - t1.tv_nsec) / 1e3;
+                if (u < us) us = u;
+                if (v < lin_us) lin_us = v;
+            }
+            printf("last_le x%d (n=%d) -> %.0f us, 线性对照 %.0f us (acc=%ld)\n", REPS, BN, us, lin_us, acc);
+            /* 干扰只会让时间变长：任一安静窗口进 70us 即满足第五条；
+               同时要求远快于线性扫描，锁住 O(log n) */
+            if (us > 70.0 && us * 8.0 > lin_us) { printf("last_le 一万次 %.0f us 超过 70 us\n", us); fails++; }
+            free(big);
+        }
     }
 
     printf("fails=%d\n", fails);

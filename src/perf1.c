@@ -470,9 +470,14 @@ long p1_first_ge(const int *a, size_t n, int key) {
 }
 
 long p1_last_le(const int *a, size_t n, int key) {
-    long r = -1;
-    for (size_t i = 0; i < n; i++) if (a[i] <= key) r = (long)i;
-    return r;
+    /* 第一个大于 key 的位置退一步：key 比最小值小得 -1，比最大值大得 n-1 */
+    size_t lo = 0, hi = n;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (a[mid] <= key) lo = mid + 1;
+        else hi = mid;
+    }
+    return (long)lo - 1;
 }
 
 size_t p1_count_in_range(const int *a, size_t n, int lo, int hi) {
