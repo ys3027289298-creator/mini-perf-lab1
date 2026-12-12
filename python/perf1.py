@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """ctypes 绑定：把 C 里的 20 个例程接出来。"""
+import array
 import ctypes
 import os
 import sys
@@ -54,6 +55,9 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+_LIB.p1_is_subset.argtypes = [_I, _SZ, _I, _SZ]
+_LIB.p1_is_subset.restype = ctypes.c_int
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +101,22 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def is_subset(a, b):
+    """升序序列 a 是否被升序序列 b 包含（多重集：a 里同一值 k 份，b 里至少 k 份）。
+
+    两条都必须是升序；空 a 返回 True；len(a) > len(b) 返回 False。
+    ctypes c_int 数组与 array('i') 都零拷贝直接进 C；list/tuple 各构造一次。
+    """
+    def view(seq):
+        if isinstance(seq, array.array):
+            if seq.typecode != "i":
+                raise ValueError("array 需要 typecode='i'（c_int）")
+            return (ctypes.c_int * len(seq)).from_buffer(seq)
+        if isinstance(seq, ctypes.Array):
+            return seq
+        return _arr(seq)
+
+    ca, cb = view(a), view(b)
+    return bool(_LIB.p1_is_subset(ca, len(ca), cb, len(cb)))

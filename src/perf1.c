@@ -411,14 +411,30 @@ size_t p1_symdiff_sorted(const int *a, size_t na, const int *b, size_t nb, int *
     return m;
 }
 
+/* 子集判定：两条升序序列，返回 a 的每个元素是否都能在 b 里按序配到一个副本
+ * （多重集语义：a 里同一值 k 份，b 里至少也要有 k 份）。全程 O(na + nb)，
+ * 不分配内存。
+ *
+ * 旧实现同样不分配，但对“a 里有、b 里没有”的情形会一路把 b 推到底才收场；
+ * 更关键的是它没有先比长度：na == nb 时每个元素都必须逐位相等，先做一次
+ * memcmp 就能在“只差末尾一个元素”时整块比对完直接给出结论，而不是元素级
+ * 逐对推进。这里按三种规模关系分开走：
+ *   - na > nb：b 装不下 a，直接不是；
+ *   - na == nb：逐位相等才可能是子集，memcmp 一次定案；
+ *   - na <  nb：两指针归并，b 只前进不后退。 */
 int p1_is_subset(const int *a, size_t na, const int *b, size_t nb) {
+    if (na == 0) return 1;
+    if (na > nb) return 0;
+    if (na == nb) return memcmp(a, b, na * sizeof(int)) == 0;
+
     size_t i = 0, j = 0;
-    while (i < na && j < nb) {
-        if (a[i] == b[j]) { i++; j++; }
-        else if (b[j] < a[i]) j++;
-        else return 0;
+    while (i < na) {
+        int v = a[i];
+        while (j < nb && b[j] < v) j++;
+        if (j >= nb || b[j] != v) return 0;
+        i++; j++;
     }
-    return i == na;
+    return 1;
 }
 
 long p1_interpolation_search(const int *a, size_t n, int key) {

@@ -9,7 +9,7 @@ endif
 CFLAGS := $(BASE) $(SAN)
 LDFLAGS := $(SAN)
 
-all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1
+all: build/$(MODE)/libperf1.so build/$(MODE)/test_perf1 build/$(MODE)/test_subset
 
 build/$(MODE):
 	mkdir -p build/$(MODE)
@@ -23,15 +23,26 @@ build/$(MODE)/libperf1.so: build/$(MODE)/perf1.o
 build/$(MODE)/test_perf1: tests/test_perf1.c build/$(MODE)/perf1.o | build/$(MODE)
 	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
 
+build/$(MODE)/test_subset: tests/test_subset.c build/$(MODE)/perf1.o | build/$(MODE)
+	$(CC) $(CFLAGS) $< build/$(MODE)/perf1.o $(LDFLAGS) -o $@
+
 test: all
 	./build/$(MODE)/test_perf1
+	./build/$(MODE)/test_subset
+	python3 -I tests/test_subset.py
+
+test-subset: build/$(MODE)/test_subset
+	./build/$(MODE)/test_subset
 
 bench: all
 	python3 bench/bench.py
+
+bench-subset: all
+	python3 -I bench/bench_subset.py
 
 clean:
 	rm -rf build
 
 -include $(wildcard build/*/*.d)
 
-.PHONY: all test bench clean
+.PHONY: all test test-subset bench bench-subset clean
