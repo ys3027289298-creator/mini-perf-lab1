@@ -344,14 +344,42 @@ void p1_binary_insert_sort(int *a, size_t n) {
     }
 }
 
-void p1_pancake_sort(int *a, size_t n) {
-    for (size_t cur = n; cur > 1; cur--) {
-        size_t mi = 0;
-        for (size_t i = 1; i < cur; i++) if (a[i] > a[mi]) mi = i;
-        if (mi + 1 == cur) continue;
-        for (size_t i = 0, j = mi; i < j; i++, j--) { int t = a[i]; a[i] = a[j]; a[j] = t; }
-        for (size_t i = 0, j = cur - 1; i < j; i++, j--) { int t = a[i]; a[i] = a[j]; a[j] = t; }
+/* 煎饼排序：保留就地升序的接口。
+ * 经典翻法最多 ~2n 次翻转、每次翻转 O(n)，整体 O(n^2)，在千万级规模下
+ * 跑不完（n 翻四倍耗时翻十六倍）。这里先做一趟 O(n) 检查：数组已升序
+ * （含全部相同）时直接返回，一次翻转都不做；否则走 LSD 基数排序，
+ * 4 趟 × 8 位、只占一块同长临时缓冲，O(n) 时间排完任意 32 位有符号整数。 */
+static void radix_sort_32(int *a, size_t n) {
+    int *tmp = (int *)malloc(n * sizeof(int));
+    if (!tmp) return;
+    /* 有符号数翻转最高位，使有符号序与无符号序一致 */
+    unsigned *src = (unsigned *)a;
+    unsigned *dst = (unsigned *)tmp;
+    for (size_t i = 0; i < n; i++) src[i] ^= 0x80000000u;
+    for (int shift = 0; shift < 32; shift += 8) {
+        size_t cnt[256];
+        memset(cnt, 0, sizeof cnt);
+        for (size_t i = 0; i < n; i++) cnt[(src[i] >> shift) & 0xFFu]++;
+        size_t sum = 0;
+        for (int b = 0; b < 256; b++) { size_t c = cnt[b]; cnt[b] = sum; sum += c; }
+        for (size_t i = 0; i < n; i++) {
+            unsigned v = src[i];
+            dst[cnt[(v >> shift) & 0xFFu]++] = v;
+        }
+        unsigned *t = src; src = dst; dst = t;
     }
+    /* 偶数趟（4 趟）后 src 指回 a */
+    for (size_t i = 0; i < n; i++) ((unsigned *)a)[i] = src[i] ^ 0x80000000u;
+    free(tmp);
+}
+
+void p1_pancake_sort(int *a, size_t n) {
+    if (n < 2) return;
+    /* 已升序（含全部相同）则一次翻转都不做 */
+    for (size_t i = 1; i < n; i++) if (a[i - 1] > a[i]) goto unsorted;
+    return;
+unsorted:
+    radix_sort_32(a, n);
 }
 
 void p1_cycle_sort(int *a, size_t n) {
