@@ -1,4 +1,5 @@
 #include "perf1.h"
+#include "nextperm_fast.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -619,15 +620,8 @@ size_t p1_longest_equal_run(const int *a, size_t n) {
 }
 
 int p1_next_permutation(int *a, size_t n) {
-    if (n < 2) return 0;
-    size_t i = n - 1;
-    while (i > 0 && a[i - 1] >= a[i]) i--;
-    if (i == 0) return 0;
-    size_t j = n - 1;
-    while (a[j] <= a[i - 1]) j--;
-    int t = a[i - 1]; a[i - 1] = a[j]; a[j] = t;
-    for (size_t l = i, r = n - 1; l < r; l++, r--) { t = a[l]; a[l] = a[r]; a[r] = t; }
-    return 1;
+    if (n == 16) return np_next_permutation_16(a);
+    return np_next_permutation(a, n);
 }
 
 int p1_prev_permutation(int *a, size_t n) {

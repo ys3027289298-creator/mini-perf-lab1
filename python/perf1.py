@@ -53,6 +53,14 @@ _LIB.p1_count_inversions.argtypes = [_I, _SZ]
 _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
+_LIB.p1_next_permutation.argtypes = [_I, _SZ]
+_LIB.p1_next_permutation.restype = ctypes.c_int
+_LIB.p1_prev_permutation.argtypes = [_I, _SZ]
+_LIB.p1_prev_permutation.restype = ctypes.c_int
+_LIB.np_next_permutation_16.argtypes = [_I]
+_LIB.np_next_permutation_16.restype = ctypes.c_int
+_LIB.np_next_permutation_batch16.argtypes = [_I, _SZ]
+_LIB.np_next_permutation_batch16.restype = _SZ
 
 
 def _arr(seq):
@@ -97,3 +105,32 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def next_permutation(seq):
+    a = _arr(seq)
+    ok = _LIB.p1_next_permutation(a, len(seq))
+    return ok, list(a)
+
+
+def prev_permutation(seq):
+    a = _arr(seq)
+    ok = _LIB.p1_prev_permutation(a, len(seq))
+    return ok, list(a)
+
+
+def next_permutation_16(seq):
+    if len(seq) != 16:
+        raise ValueError("next_permutation_16 只接受 16 个元素")
+    a = _arr(seq)
+    ok = _LIB.np_next_permutation_16(a)
+    return ok, list(a)
+
+
+def next_permutation_batch16(rows):
+    flat = [v for row in rows for v in row]
+    if len(flat) != len(rows) * 16:
+        raise ValueError("每行必须是 16 个元素")
+    buf = _arr(flat) if flat else (ctypes.c_int * 0)()
+    advanced = _LIB.np_next_permutation_batch16(buf, len(rows))
+    return advanced, [list(buf[i * 16:(i + 1) * 16]) for i in range(len(rows))]

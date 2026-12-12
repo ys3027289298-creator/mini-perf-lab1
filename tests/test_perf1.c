@@ -133,6 +133,39 @@ int main(void) {
         int pm[3] = {1, 2, 3};
         printf("next_perm %d first=%d\n", p1_next_permutation(pm, 3), pm[0]);
         printf("prev_perm %d\n", p1_prev_permutation(pm, 3));
+        {
+            /* next_permutation 五项验收：变大一位、完全逆序失败、长度不变、
+             * 元素集合不变。 */
+            int t16[16], copy16[16], ref16[16];
+            for (int i = 0; i < 16; i++) t16[i] = i;
+            memcpy(copy16, t16, sizeof t16);
+            int ok = p1_next_permutation(t16, 16);
+            if (!ok) { printf("next_perm 升序应返回成功\n"); fails++; }
+            for (int i = 0; i < 16; i++) ref16[i] = (i == 14) ? 15 : (i == 15) ? 14 : i;
+            if (memcmp(t16, ref16, sizeof t16) != 0) { printf("next_perm 升序结果不是下一个排列\n"); fails++; }
+            for (int i = 0; i < 16; i++) copy16[i] = 15 - i;
+            memcpy(t16, copy16, sizeof t16);
+            if (p1_next_permutation(t16, 16) != 0) { printf("next_perm 完全逆序应返回失败\n"); fails++; }
+            if (memcmp(t16, copy16, sizeof t16) != 0) { printf("next_perm 完全逆序不应改动数组\n"); fails++; }
+            int lits[16] = {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3};
+            memcpy(t16, lits, sizeof t16);
+            ok = p1_next_permutation(t16, 16);
+            int asc = 1;
+            for (int i = 0; i < 16; i++) {
+                if (t16[i] > lits[i]) { asc = 1; break; }
+                if (t16[i] < lits[i]) { asc = 0; break; }
+            }
+            if (!ok || !asc) { printf("next_perm 含重复值时结果未变大\n"); fails++; }
+            int c1[16], c2[16];
+            memcpy(c1, lits, sizeof c1);
+            memcpy(c2, t16, sizeof c2);
+            for (int i = 0; i < 16; i++)
+                for (int j = i + 1; j < 16; j++) {
+                    if (c1[i] > c1[j]) { int t = c1[i]; c1[i] = c1[j]; c1[j] = t; }
+                    if (c2[i] > c2[j]) { int t = c2[i]; c2[i] = c2[j]; c2[j] = t; }
+                }
+            if (memcmp(c1, c2, sizeof c1) != 0) { printf("next_perm 元素集合改变\n"); fails++; }
+        }
         printf("is_sorted %d\n", p1_is_sorted(ss, 8));
         int du[10] = {1, 1, 2, 2, 3, 1, 1, 4, 4, 4}, do_[10];
         printf("stable_dedup %zu\n", p1_stable_dedup(du, 10, do_));
