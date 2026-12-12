@@ -67,7 +67,10 @@ long p1_find_missing(const int *a, size_t n, int lo, int hi);
 int    p1_quickselect(int *a, size_t n, size_t k);
 int    p1_median_of_medians(const int *a, size_t n);
 size_t p1_nth_element(int *a, size_t n, size_t k);
+/* 就地把 a 排成 [<pivot][==pivot][>pivot] 三段；小数组走 Dijkstra，
+ * 大数组（>= 1e6）内部多线程并行，分配失败时自动退回原地实现 */
 void   p1_dutch_flag(int *a, size_t n, int pivot);
+/* 同 p1_dutch_flag，并通过 nless/nequal 回报前两段长度；返回两段长度之和 */
 size_t p1_three_way(int *a, size_t n, int pivot, size_t *nless, size_t *nequal);
 
 /* ---- 第二批：统计与序列 ---- */

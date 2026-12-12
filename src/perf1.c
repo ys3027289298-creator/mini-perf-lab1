@@ -1,6 +1,83 @@
 #include "perf1.h"
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <pthread.h>
+
+/* ---- 三路划分（荷兰国旗）：大数组并行，小数组走经典 Dijkstra ---- */
+
+/* 低于该规模不开线程：线程开销不划算，且 Dijkstra 原地、无额外内存 */
+#define P1_DF_PARALLEL_MIN 1000000u
+/* 单线程目标块大小：21M 量级约 8~9 线程、42M 量级顶到上限 12 线程 */
+#define P1_DF_CHUNK_TARGET 2500000u
+/* 线程数上限：实测在 16 逻辑核机器上 12 线程收益最高，再多反而争抢 */
+#define P1_DF_MAX_THREADS 12
+
+typedef struct {
+    int *src;          /* 输入数组；计数/散写阶段只读，拷回阶段写回 */
+    int *dst;          /* 输出缓冲 */
+    int pivot;
+    size_t lo, hi;     /* 本线程负责的输入区间 [lo, hi) */
+    size_t c0, c1;     /* 本区间内 <pivot、==pivot 的个数 */
+    size_t w0, w1, w2; /* 本线程在全局三段中的散写起始位 */
+} p1_df_job_t;
+
+/* 阶段一：各线程统计本块内 less/equal 的个数（纯顺序读） */
+static void *p1_df_count_fn(void *arg) {
+    p1_df_job_t *j = (p1_df_job_t *)arg;
+    const int *s = j->src;
+    int pivot = j->pivot;
+    size_t c0 = 0, c1 = 0;
+    for (size_t i = j->lo; i < j->hi; i++) {
+        c0 += (s[i] < pivot);
+        c1 += (s[i] == pivot);
+    }
+    j->c0 = c0;
+    j->c1 = c1;
+    return NULL;
+}
+
+/* 阶段二：各线程把本块元素散写到全局三段中属于自己的不相交子段 */
+static void *p1_df_scatter_fn(void *arg) {
+    p1_df_job_t *j = (p1_df_job_t *)arg;
+    const int *s = j->src;
+    int *d = j->dst;
+    int pivot = j->pivot;
+    size_t w0 = j->w0, w1 = j->w1, w2 = j->w2;
+    for (size_t i = j->lo; i < j->hi; i++) {
+        int v = s[i];
+        if (v < pivot) d[w0++] = v;
+        else if (v == pivot) d[w1++] = v;
+        else d[w2++] = v;
+    }
+    return NULL;
+}
+
+/* 阶段三：按块把结果并行拷回原数组（各线程区间不相交） */
+static void *p1_df_copy_fn(void *arg) {
+    p1_df_job_t *j = (p1_df_job_t *)arg;
+    memcpy(j->src + j->lo, j->dst + j->lo, (j->hi - j->lo) * sizeof(int));
+    return NULL;
+}
+
+static unsigned p1_df_thread_count(size_t n) {
+    long cpu = sysconf(_SC_NPROCESSORS_ONLN);
+    unsigned max_cpu = (cpu > 0) ? (unsigned)cpu : 1u;
+    if (max_cpu > P1_DF_MAX_THREADS) max_cpu = P1_DF_MAX_THREADS;
+    unsigned by_size = (unsigned)((n + P1_DF_CHUNK_TARGET - 1) / P1_DF_CHUNK_TARGET);
+    if (by_size < 1) by_size = 1;
+    return by_size < max_cpu ? by_size : max_cpu;
+}
+
+/* 经典 Dijkstra 原地三路划分：无额外内存，小数组与单线程回退路径 */
+static void p1_dutch_flag_inplace(int *a, size_t n, int pivot) {
+    size_t lo = 0, i = 0, hi = n;
+    while (i < hi) {
+        if (a[i] < pivot) { int t = a[lo]; a[lo] = a[i]; a[i] = t; lo++; i++; }
+        else if (a[i] > pivot) { hi--; int t = a[i]; a[i] = a[hi]; a[hi] = t; }
+        else i++;
+    }
+}
 
 /* ---- 排序：全部故意写成最笨的版本 ---- */
 
@@ -545,25 +622,71 @@ size_t p1_nth_element(int *a, size_t n, size_t k) {
 }
 
 void p1_dutch_flag(int *a, size_t n, int pivot) {
-    size_t lo = 0, i = 0, hi = n;
-    while (i < hi) {
-        if (a[i] < pivot) { int t = a[lo]; a[lo] = a[i]; a[i] = t; lo++; i++; }
-        else if (a[i] > pivot) { hi--; int t = a[i]; a[i] = a[hi]; a[hi] = t; }
-        else i++;
+    if (n < 2) return;
+
+    unsigned T = p1_df_thread_count(n);
+    if (n < P1_DF_PARALLEL_MIN || T < 2) {
+        p1_dutch_flag_inplace(a, n, pivot);
+        return;
     }
+
+    int *buf = (int *)malloc(n * sizeof(int));
+    p1_df_job_t *jobs = (p1_df_job_t *)malloc(T * sizeof(p1_df_job_t));
+    pthread_t *th = (pthread_t *)malloc(T * sizeof(pthread_t));
+    /* 任一分配失败：退回到不依赖额外内存的原地 Dijkstra，保证正确性优先 */
+    if (!buf || !jobs || !th) {
+        free(buf); free(jobs); free(th);
+        p1_dutch_flag_inplace(a, n, pivot);
+        return;
+    }
+
+    size_t chunk = (n + T - 1) / T;
+    for (unsigned t = 0; t < T; t++) {
+        jobs[t].src = a;
+        jobs[t].dst = buf;
+        jobs[t].pivot = pivot;
+        jobs[t].lo = (size_t)t * chunk;
+        jobs[t].hi = ((size_t)(t + 1) * chunk < n) ? (size_t)(t + 1) * chunk : n;
+        pthread_create(&th[t], NULL, p1_df_count_fn, &jobs[t]);
+    }
+    for (unsigned t = 0; t < T; t++) pthread_join(th[t], NULL);
+
+    /* 由各块计数求全局三段边界，再做前缀和，给每块划出不相交的写区间 */
+    size_t tot0 = 0, tot1 = 0;
+    for (unsigned t = 0; t < T; t++) { tot0 += jobs[t].c0; tot1 += jobs[t].c1; }
+    size_t base1 = tot0, base2 = tot0 + tot1;
+    size_t off0 = 0, off1 = 0, off2 = 0;
+    for (unsigned t = 0; t < T; t++) {
+        jobs[t].w0 = off0;
+        jobs[t].w1 = base1 + off1;
+        jobs[t].w2 = base2 + off2;
+        size_t span = jobs[t].hi - jobs[t].lo;
+        off0 += jobs[t].c0;
+        off1 += jobs[t].c1;
+        off2 += span - jobs[t].c0 - jobs[t].c1;
+    }
+
+    for (unsigned t = 0; t < T; t++)
+        pthread_create(&th[t], NULL, p1_df_scatter_fn, &jobs[t]);
+    for (unsigned t = 0; t < T; t++) pthread_join(th[t], NULL);
+
+    for (unsigned t = 0; t < T; t++)
+        pthread_create(&th[t], NULL, p1_df_copy_fn, &jobs[t]);
+    for (unsigned t = 0; t < T; t++) pthread_join(th[t], NULL);
+
+    free(th); free(jobs); free(buf);
 }
 
 size_t p1_three_way(int *a, size_t n, int pivot, size_t *nless, size_t *nequal) {
-    int *c = (int *)malloc(n * sizeof(int));
-    if (!c) return 0;
-    memcpy(c, a, n * sizeof(int));
-    p1_dutch_flag(c, n, pivot);
+    /* 先计数：一遍顺序读即可拿到边界，也避免再复制整个数组 */
     size_t l = 0, e = 0;
-    for (size_t i = 0; i < n; i++) { if (c[i] < pivot) l++; else if (c[i] == pivot) e++; }
-    for (size_t i = 0; i < n; i++) a[i] = c[i];
+    for (size_t i = 0; i < n; i++) {
+        if (a[i] < pivot) l++;
+        else if (a[i] == pivot) e++;
+    }
+    p1_dutch_flag(a, n, pivot);
     if (nless) *nless = l;
     if (nequal) *nequal = e;
-    free(c);
     return l + e;
 }
 
