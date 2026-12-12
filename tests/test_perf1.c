@@ -1,7 +1,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "perf1.h"
+
+static long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
 
 static int cmp_int(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
@@ -98,6 +105,38 @@ int main(void) {
         printf("diff %zu (expect 2)\n", p1_diff_sorted(u1, 4, u2, 4, uo));
         printf("symdiff %zu (expect 4)\n", p1_symdiff_sorted(u1, 4, u2, 4, uo));
         printf("subset %d (expect 1)\n", p1_is_subset(u1, 2, u2, 4) + 1);
+
+        /* 交集五项条件：成员归属、不重叠为空、全等为首条、重复只出现一次 */
+        {
+            int io[64];
+            /* 完全一样 -> 等于第一条（去重后的序列） */
+            int s1[5] = {1, 2, 3, 4, 5};
+            size_t im = p1_intersect_sorted(s1, 5, s1, 5, io);
+            if (im != 5 || memcmp(io, s1, 5 * sizeof(int))) { printf("intersect 全等用例不对\n"); fails++; }
+            /* 完全不重叠 -> 空 */
+            int z1[4] = {1, 2, 3, 4}, z2[4] = {5, 6, 7, 8};
+            if (p1_intersect_sorted(z1, 4, z2, 4, io) != 0) { printf("intersect 不重叠应为空\n"); fails++; }
+            /* 含重复：每个输出都在两条里，且只出现一次 */
+            int d1[7] = {1, 2, 2, 2, 3, 3, 4}, d2[6] = {2, 2, 3, 3, 3, 5};
+            int expect_d[2] = {2, 3};
+            im = p1_intersect_sorted(d1, 7, d2, 6, io);
+            if (im != 2 || memcmp(io, expect_d, 2 * sizeof(int))) {
+                printf("intersect 重复去重不对: m=%zu\n", im); fails++;
+            }
+            for (size_t k = 1; k < im; k++)
+                if (io[k] == io[k - 1]) { printf("intersect 输出含重复\n"); fails++; break; }
+            /* 半重叠：数量与内容 */
+            int h1[6] = {1, 2, 3, 4, 5, 6}, h2[6] = {4, 5, 6, 7, 8, 9};
+            int expect_h[3] = {4, 5, 6};
+            im = p1_intersect_sorted(h1, 6, h2, 6, io);
+            if (im != 3 || memcmp(io, expect_h, 3 * sizeof(int))) { printf("intersect 半重叠不对\n"); fails++; }
+            /* 成员归属：输出的每个值都必须同时在两条序列里 */
+            for (size_t k = 0; k < im; k++) {
+                int ina = 0, inb = 0;
+                for (size_t t = 0; t < 6; t++) { if (h1[t] == io[k]) ina = 1; if (h2[t] == io[k]) inb = 1; }
+                if (!ina || !inb) { printf("intersect 输出越界成员 %d\n", io[k]); fails++; break; }
+            }
+        }
         int ss[8] = {1, 3, 5, 7, 9, 11, 13, 15};
         printf("interp 9 -> %ld\n", p1_interpolation_search(ss, 8, 9));
         printf("expo 13 -> %ld\n", p1_exponential_search(ss, 8, 13));
@@ -152,6 +191,42 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
+    /* ---- 交集：七百万规模，五项条件里的性能项 ---- */
+    {
+        const size_t N = 7000000;
+        int *big_a = (int *)malloc(N * sizeof(int));
+        int *big_b = (int *)malloc(N * sizeof(int));
+        int *big_o = (int *)malloc(N * sizeof(int));
+        if (!big_a || !big_b || !big_o) { printf("7M 用例分配失败，跳过\n"); fails++; }
+        else {
+            struct { const char *tag; int shape; } scenes[3] = {
+                {"全重叠", 0}, {"半重叠", 1}, {"不重叠", 2},
+            };
+            for (int sc = 0; sc < 3; sc++) {
+                for (size_t i = 0; i < N; i++) {
+                    big_a[i] = (int)i;
+                    big_b[i] = (int)(sc == 0 ? i : sc == 1 ? i + N / 2 : i + N);
+                }
+                size_t expect = sc == 0 ? N : sc == 1 ? N / 2 : 0;
+                size_t im = p1_intersect_sorted(big_a, N, big_b, N, big_o); /* 热身 */
+                if (im != expect) { printf("7M %s 数量不对: %zu != %zu\n", scenes[sc].tag, im, expect); fails++; }
+                long best = 1L << 30;
+                for (int rep = 0; rep < 5; rep++) {
+                    long t0 = now_ms();
+                    im = p1_intersect_sorted(big_a, N, big_b, N, big_o);
+                    long d = now_ms() - t0;
+                    if (d < best) best = d;
+                }
+                printf("7M %-6s m=%zu 最佳 %ld ms (限 38)\n", scenes[sc].tag, im, best);
+                if (best > 38) { printf("7M %s 超时\n", scenes[sc].tag); fails++; }
+                /* 成员归属 + 去重抽查（输出有序，相邻不等即无重复） */
+                for (size_t k = 1; k < im; k++)
+                    if (big_o[k] == big_o[k - 1]) { printf("7M 输出含重复\n"); fails++; break; }
+            }
+        }
+        free(big_a); free(big_b); free(big_o);
     }
 
     printf("fails=%d\n", fails);

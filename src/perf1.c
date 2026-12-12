@@ -382,11 +382,18 @@ size_t p1_union_sorted(const int *a, size_t na, const int *b, size_t nb, int *ou
 }
 
 size_t p1_intersect_sorted(const int *a, size_t na, const int *b, size_t nb, int *out) {
+    /*
+     * 无分支两指针：推进量用比较结果 (x<=y)/(y<=x) 计算，编译器生成 setcc/cmov，
+     * 随机数据下不会因分支预测失败而变慢。相等才命中；输出本身有序，
+     * 借助 out[m-1] 就地去重，重复值无论在两条序列里出现多少次都只输出一次。
+     */
     size_t i = 0, j = 0, m = 0;
     while (i < na && j < nb) {
-        if (a[i] < b[j]) i++;
-        else if (b[j] < a[i]) j++;
-        else { out[m++] = a[i]; i++; j++; }
+        int x = a[i], y = b[j];
+        size_t eq = (x == y);
+        if (eq && (m == 0 || out[m - 1] != x)) out[m++] = x;
+        i += (x <= y);
+        j += (y <= x);
     }
     return m;
 }

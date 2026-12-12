@@ -54,6 +54,16 @@ _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
 
+# 第二批：有序集合操作
+_LIB.p1_union_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_union_sorted.restype = _SZ
+_LIB.p1_intersect_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_intersect_sorted.restype = _SZ
+_LIB.p1_diff_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_diff_sorted.restype = _SZ
+_LIB.p1_symdiff_sorted.argtypes = [_I, _SZ, _I, _SZ, _I]
+_LIB.p1_symdiff_sorted.restype = _SZ
+
 
 def _arr(seq):
     return (ctypes.c_int * len(seq))(*seq)
@@ -97,3 +107,27 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def _set_op(fn_name, a, b):
+    """有序集合操作的公共封送：输入需为升序，out 容量取两条长度之和足够。"""
+    ca, cb = _arr(a), _arr(b)
+    out = (ctypes.c_int * (len(a) + len(b)))()
+    n = getattr(_LIB, fn_name)(ca, len(a), cb, len(b), out)
+    return list(out)[:n]
+
+
+def intersect(a, b):
+    return _set_op("p1_intersect_sorted", a, b)
+
+
+def union(a, b):
+    return _set_op("p1_union_sorted", a, b)
+
+
+def diff(a, b):
+    return _set_op("p1_diff_sorted", a, b)
+
+
+def symdiff(a, b):
+    return _set_op("p1_symdiff_sorted", a, b)
