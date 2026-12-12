@@ -8,6 +8,12 @@ static int cmp_int(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
+static unsigned rng_state;
+static unsigned rnd(void) {
+    rng_state = rng_state * 1103515245u + 12345u;
+    return rng_state >> 16;
+}
+
 static int is_sorted(const int *a, size_t n) {
     for (size_t i = 1; i < n; i++) if (a[i - 1] > a[i]) return 0;
     return 1;
@@ -152,6 +158,63 @@ int main(void) {
         printf("left_rotate %zu first=%d\n", p1_left_rotate(lr, 5, 2), lr[0]);
         int rr[5] = {1, 2, 3, 4, 5};
         printf("right_rotate %zu first=%d\n", p1_right_rotate(rr, 5, 2), rr[0]);
+    }
+
+    /* ---- 就地合并：固定用例 + 随机性质测试 ---- */
+    {
+        int w[128], ref[128];
+        struct { size_t na, nb; const int *v; } fixed[] = {
+            /* 交错、等长 */
+            {4, 4, (int[]){1, 3, 5, 7, 2, 4, 6, 8}},
+            /* 两段完全不重叠（后一段全比前一段大） */
+            {4, 4, (int[]){1, 2, 3, 4, 5, 6, 7, 8}},
+            /* 两段完全不重叠（前一段全比后一段大） */
+            {4, 4, (int[]){5, 6, 7, 8, 1, 2, 3, 4}},
+            /* 各只有两个元素 */
+            {2, 2, (int[]){2, 4, 1, 3}},
+            /* 含重复值（考验稳定性与计数） */
+            {4, 4, (int[]){1, 2, 2, 5, 2, 3, 3, 6}},
+            /* 长度悬殊：左短右长（走正向分支） */
+            {2, 6, (int[]){3, 9, 1, 2, 4, 5, 8, 10}},
+            /* 长度悬殊：左长右短（走反向分支） */
+            {6, 2, (int[]){1, 2, 4, 5, 8, 10, 3, 9}},
+            /* 一边为空 */
+            {0, 4, (int[]){1, 2, 3, 4}},
+            {4, 0, (int[]){1, 2, 3, 4}},
+            /* 单元素对单元素 */
+            {1, 1, (int[]){2, 1}},
+        };
+        for (size_t t = 0; t < sizeof(fixed) / sizeof(fixed[0]); t++) {
+            size_t total = fixed[t].na + fixed[t].nb;
+            memcpy(w, fixed[t].v, total * sizeof(int));
+            memcpy(ref, fixed[t].v, total * sizeof(int));
+            qsort(ref, total, sizeof(int), cmp_int);
+            p1_merge_inplace(w, fixed[t].na, fixed[t].nb);
+            if (memcmp(w, ref, total * sizeof(int)) != 0) {
+                printf("merge_inplace 固定用例 %zu 不对\n", t);
+                fails++;
+            }
+        }
+
+        rng_state = 12345u;
+        for (int t = 0; t < 2000; t++) {
+            size_t na = (size_t)(rnd() % 40);
+            size_t nb = (size_t)(rnd() % 40);
+            size_t total = na + nb;
+            for (size_t i = 0; i < na; i++) w[i] = (int)(rnd() % 20);
+            /* 分别排好两段，再合并 */
+            qsort(w, na, sizeof(int), cmp_int);
+            for (size_t i = 0; i < nb; i++) w[na + i] = (int)(rnd() % 20);
+            qsort(w + na, nb, sizeof(int), cmp_int);
+            memcpy(ref, w, total * sizeof(int));
+            qsort(ref, total, sizeof(int), cmp_int);
+            p1_merge_inplace(w, na, nb);
+            if (memcmp(w, ref, total * sizeof(int)) != 0) {
+                printf("merge_inplace 随机用例 %d 不对 (na=%zu nb=%zu)\n", t, na, nb);
+                fails++;
+                break;
+            }
+        }
     }
 
     printf("fails=%d\n", fails);

@@ -53,6 +53,8 @@ _LIB.p1_count_inversions.argtypes = [_I, _SZ]
 _LIB.p1_count_inversions.restype = _SZ
 _LIB.p1_range_sum.argtypes = [_I, _SZ, _SZ, _SZ]
 _LIB.p1_range_sum.restype = _LG
+_LIB.p1_merge_inplace.argtypes = [_I, _SZ, _SZ]
+_LIB.p1_merge_inplace.restype = _SZ
 
 
 def _arr(seq):
@@ -97,3 +99,10 @@ def inversions(seq):
 def range_sum(seq, lo, hi):
     a = _arr(seq)
     return _LIB.p1_range_sum(a, len(seq), lo, hi)
+
+
+def merge_inplace(seq, na):
+    """合并相邻两段有序区间 seq[:na]、seq[na:]，就地返回合并后的列表。"""
+    a = _arr(seq)
+    n = _LIB.p1_merge_inplace(a, na, len(seq) - na)
+    return list(a)[:n]
